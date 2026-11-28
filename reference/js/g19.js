@@ -1,0 +1,1 @@
+try{(0,eval)(document.getElementById('fx19').textContent)}catch(e){console.warn('RTX еда и вода',e)}
