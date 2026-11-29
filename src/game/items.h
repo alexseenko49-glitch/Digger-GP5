@@ -1,0 +1,58 @@
+// game/items.h — item database (ported from the original g1/g3/g4/g15 tables).
+// Item identity = Russian name string (exactly as in the original; also the i18n key).
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+namespace game::items {
+
+// Gas masks: base sell price (PR)
+const std::map<std::string, int>& maskPrices();
+bool isMask(const std::string& n);
+int maskPrice(const std::string& n);
+
+// Food: {hunger, thirst} restore (FD) and shop price (FP)
+struct Food { int hunger, thirst, price; };
+const std::map<std::string, Food>& foods();
+bool isFood(const std::string& n);
+std::vector<std::string> foodNames();   // in the original order
+
+// Unique tools (UNI) — only one can be owned; NH = never held in hand
+bool isUnique(const std::string& n);
+bool neverInHand(const std::string& n);
+
+// Items whose condition is tracked (TRK)
+bool tracksCondition(const std::string& n);
+// Condition label: masks/backpack: Целый/Почти целый/Порвано/Сломано; tools: ...Ржавый/Сломан
+std::string conditionLabel(const std::string& n, int c);
+int repairPrice(const std::string& n, int cond);    // RP
+int sellPrice(const std::string& mask, int cond);   // PR * [1,.75,.45,.15][cond]
+
+// Backpacks (BAGS): name, capacity, price
+struct BagDef { const char* name; int capacity; int price; };
+const std::vector<BagDef>& bags();
+int bagCapacity(int level, int cond);
+
+// BTA shop counter (item, price)
+const std::vector<std::pair<std::string, int>>& btaStock();
+
+// Furniture (FUR): price
+const std::vector<std::pair<std::string, int>>& furnitureList();
+bool isFurniture(const std::string& n);
+int furniturePrice(const std::string& n);
+bool isSeat(const std::string& n);
+
+// Crafting materials found in shelters (MATS, with metal twice for weighting) + descriptions
+const std::vector<std::string>& materialPool();
+bool isMaterial(const std::string& n);
+std::string materialDescription(const std::string& n);
+
+// Workbench recipes (RCP): result, count, ingredients
+struct Recipe { std::string result; int count; std::vector<std::pair<std::string, int>> needs; };
+const std::vector<Recipe>& recipes();
+
+// Short glyph used when no icon texture exists (UI fallback)
+std::string glyph(const std::string& n);
+
+}  // namespace game::items
