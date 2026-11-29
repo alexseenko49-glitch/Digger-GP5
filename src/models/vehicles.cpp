@@ -331,7 +331,7 @@ void wheelQ(MeshBuilder& mb, int q, float outer) {
     mb.rotateX(kPi / 2);   // lathe axis Y -> wheel axis Z
     mb.mat(xmat(XMat::Rubber));
     Color t = hex(0x161616);
-    int seg = q ? 16 : 10;
+    int seg = q ? 16 : 8;
     if (q) mb.lathe({{0.2f, -0.085f}, {0.255f, -0.095f}, {0.29f, -0.088f}, {0.308f, -0.065f}, {0.312f, 0.0f}, {0.308f, 0.065f}, {0.29f, 0.088f},
                      {0.255f, 0.095f}, {0.2f, 0.085f}}, t, seg, 40);
     else mb.lathe({{0.2f, -0.085f}, {0.28f, -0.092f}, {0.308f, -0.06f}, {0.308f, 0.06f}, {0.28f, 0.092f}, {0.2f, 0.085f}}, t, seg, 40);
