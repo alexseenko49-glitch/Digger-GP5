@@ -221,7 +221,7 @@ void bodyImpl(MeshBuilder& mb, Color paint, int style, bool emissiveLights) {
     }
     mb.mat(xmat(XMat::Chrome));
     for (float sg : {-1.0f, 1.0f}) {
-        for (float x : {seamsX[0] - 0.16f, seamsX[1] - 0.16f}) mb.bevelBox({x, s.belt - 0.13f, sg * (s.hw + 0.012f)}, {0.13f, 0.03f, 0.025f}, 0.008f, hex(0xc8c8c8));
+        for (float x : {seamsX[0] - 0.16f, seamsX[1] - 0.16f}) mb.box({x, s.belt - 0.13f, sg * (s.hw + 0.012f)}, {0.13f, 0.03f, 0.025f}, hex(0xc8c8c8));
         if (s.chrome) mb.box({0.1f, s.sill + 0.33f, sg * (s.hw + 0.004f)}, {s.L - 1.1f, 0.025f, 0.008f}, hex(0xd0d0d0));
         // window surround (belt line)
         mb.box({(H[0].x + H[1].x) / 2, s.belt + 0.012f, sg * (s.hw - 0.02f)}, {H[1].x - H[0].x - 0.1f, 0.02f, 0.02f}, hex(0xb8b8b8));
@@ -231,7 +231,7 @@ void bodyImpl(MeshBuilder& mb, Color paint, int style, bool emissiveLights) {
     for (float sg : {-1.0f, 1.0f}) {
         float mx = H[1].x - 0.12f, my = s.belt + 0.1f;
         detail::rod(mb, {mx, my - 0.03f, sg * (s.hw - 0.04f)}, {mx - 0.02f, my, sg * (s.hw + 0.08f)}, 0.025f, trim);
-        mb.bevelBox({mx - 0.03f, my + 0.02f, sg * (s.hw + 0.12f)}, {0.05f, 0.09f, 0.14f}, 0.015f, trim);
+        mb.box({mx - 0.03f, my + 0.02f, sg * (s.hw + 0.12f)}, {0.05f, 0.09f, 0.14f}, trim);
         mb.mat(xmat(XMat::Chrome));
         mb.box({mx - 0.058f, my + 0.02f, sg * (s.hw + 0.12f)}, {0.004f, 0.07f, 0.11f}, hex(0x9ab0c0));
         mb.mat(Mat::PaintedMetal);
@@ -273,7 +273,7 @@ void bodyImpl(MeshBuilder& mb, Color paint, int style, bool emissiveLights) {
         mb.mat(Mat::Plain);
         float w = s.van ? 0.12f : 0.34f;
         float z = sg * (s.hw - 0.08f - w / 2);
-        mb.bevelBox({-hl - 0.008f, ry, z}, {0.02f, 0.16f, w + 0.03f}, 0.006f, hex(0x202020));
+        mb.box({-hl - 0.008f, ry, z}, {0.02f, 0.16f, w + 0.03f}, hex(0x202020));
         mb.mat(emissiveLights ? (gfx::MatId)Mat::Emissive : xmat(XMat::Ceramic));
         mb.box({-hl - 0.016f, ry + 0.02f, z + sg * w * 0.16f}, {0.01f, 0.1f, w * 0.66f}, hex(emissiveLights ? 0xb01818 : 0x9a1414));
         mb.mat(Mat::Plain);
@@ -284,8 +284,8 @@ void bodyImpl(MeshBuilder& mb, Color paint, int style, bool emissiveLights) {
     Color bc = s.chrome ? hex(0xd0d0d0) : hex(0x1c1c1c);
     for (float sg : {-1.0f, 1.0f}) {
         float x = sg * (hl + 0.05f);
-        mb.bevelBox({x, s.sill + 0.12f, 0}, {0.1f, 0.12f, 2 * s.hw - 0.04f}, 0.035f, bc);
-        for (float zz : {-1.0f, 1.0f}) mb.bevelBox({x - sg * 0.12f, s.sill + 0.12f, zz * (s.hw - 0.03f)}, {0.26f, 0.12f, 0.08f}, 0.03f, bc);
+        mb.bevelBox({x, s.sill + 0.12f, 0}, {0.1f, 0.12f, 2 * s.hw + 0.02f}, 0.035f, bc);
+        for (float zz : {-1.0f, 1.0f}) mb.box({x - sg * 0.12f, s.sill + 0.12f, zz * (s.hw - 0.03f)}, {0.26f, 0.12f, 0.08f}, bc);
         if (s.chrome && style == 1)
             for (float zz : {-0.35f, 0.35f}) mb.bevelBox({x + sg * 0.02f, s.sill + 0.22f, zz}, {0.08f, 0.14f, 0.07f}, 0.025f, bc);   // fangs
     }

@@ -96,7 +96,7 @@ void tree(MeshBuilder& mb, float s, unsigned seed) {
         // a smaller satellite clump breaks up the silhouette
         float a = r.range(0, 6.28f);
         Vector3 c2 = {c.x + cosf(a) * rr * 0.75f, c.y + rr * r.range(-0.1f, 0.45f), c.z + sinf(a) * rr * 0.75f};
-        blob(mb, c2, Vector3Scale(rad, 0.55f), shade(lc, 1.08f), seed * 13 + (unsigned)i, 3, 7, 0.3f);
+        blob(mb, c2, Vector3Scale(rad, 0.55f), shade(lc, 1.08f), seed * 13 + (unsigned)i, 3, 6, 0.3f);
     }
     // grass tufts at the foot
     for (int i = 0; i < 2; i++) {

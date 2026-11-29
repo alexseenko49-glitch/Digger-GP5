@@ -60,7 +60,7 @@ struct WinStyle {
 void windowUnit(MeshBuilder& mb, const Hole& h, gfx::MatId wallMat, Color wallCol, const WinStyle& s) {
     const float fz = -0.10f, fw = 0.065f, fd = 0.06f;
     mb.mat(wallMat);
-    reveals(mb, h, fz - 0.02f, shade(wallCol, 0.78f), true);
+    reveals(mb, h, fz - 0.02f, shade(wallCol, 0.78f), !s.sill);
     bool w = mb.worldUV(false);
     // glass (opaque, glossy; lit variant glows at night)
     mb.mat(xmat(s.lit ? XMat::GlassLit : XMat::GlassDark));
@@ -68,15 +68,15 @@ void windowUnit(MeshBuilder& mb, const Hole& h, gfx::MatId wallMat, Color wallCo
     // frame
     mb.mat(Mat::PaintedMetal);
     float W = h.x1 - h.x0, H = h.y1 - h.y0, xm = (h.x0 + h.x1) / 2, ym = (h.y0 + h.y1) / 2;
-    mb.boxFaces({h.x0 + fw / 2, ym, fz}, {fw, H, fd}, 16 | 1, s.frame);
-    mb.boxFaces({h.x1 - fw / 2, ym, fz}, {fw, H, fd}, 16 | 2, s.frame);
-    mb.boxFaces({xm, h.y1 - fw / 2, fz}, {W - 2 * fw, fw, fd}, 16 | 8, s.frame);
+    mb.boxFaces({h.x0 + fw / 2, ym, fz}, {fw, H, fd}, 16, s.frame);
+    mb.boxFaces({h.x1 - fw / 2, ym, fz}, {fw, H, fd}, 16, s.frame);
+    mb.boxFaces({xm, h.y1 - fw / 2, fz}, {W - 2 * fw, fw, fd}, 16, s.frame);
     mb.boxFaces({xm, h.y0 + fw / 2, fz}, {W - 2 * fw, fw, fd}, 16 | 4, s.frame);
     if (s.type == 0) {
         float xs = h.x0 + W * 0.52f;
-        mb.boxFaces({xs, ym, fz + 0.005f}, {fw * 1.3f, H - 2 * fw, fd}, 16 | 1 | 2, s.frame);
+        mb.boxFaces({xs, ym, fz + 0.005f}, {fw * 1.3f, H - 2 * fw, fd}, 16 | 1, s.frame);
         float yt = h.y0 + H * 0.7f;
-        mb.boxFaces({(xs + h.x1) / 2, yt, fz + 0.004f}, {h.x1 - xs - fw, fw, fd}, 16 | 4 | 8, s.frame);
+        mb.boxFaces({(xs + h.x1) / 2, yt, fz + 0.004f}, {h.x1 - xs - fw, fw, fd}, 16 | 4, s.frame);
     } else if (s.type == 1) {
         float yt = h.y0 + H * 0.68f;
         mb.boxFaces({xm, yt, fz + 0.004f}, {W - 2 * fw, fw, fd}, 16 | 4 | 8, s.frame);
@@ -108,10 +108,10 @@ Color frameColor(Rng& r) {
 
 void airCon(MeshBuilder& mb, Vector3 p) {
     mb.mat(Mat::PaintedMetal);
-    mb.bevelBox({p.x, p.y, p.z + 0.15f}, {0.78f, 0.52f, 0.28f}, 0.02f, hex(0xe4e4e0));
+    mb.boxFaces({p.x, p.y, p.z + 0.15f}, {0.78f, 0.52f, 0.28f}, 1 | 2 | 4 | 8 | 16, hex(0xe4e4e0));
     mb.mat(Mat::Plain);
     mb.push(); mb.translate(p.x + 0.12f, p.y, p.z + 0.292f); mb.rotateX(kPi / 2);
-    mb.cylinder({0, 0, 0}, 0.19f, 0.19f, 0.01f, hex(0x3a3c3e), 12, true);
+    mb.cylinder({0, 0, 0}, 0.19f, 0.19f, 0.01f, hex(0x3a3c3e), 10, true);
     mb.pop();
     for (int i = 0; i < 4; i++) mb.boxFaces({p.x + 0.12f, p.y - 0.14f + i * 0.095f, p.z + 0.30f}, {0.4f, 0.012f, 0.012f}, 16 | 4, hex(0xcacac6));
     mb.mat(Mat::RustMetal);
@@ -240,9 +240,9 @@ void ventShaft(MeshBuilder& mb, Vector3 p, float w, float d, float h) {
     mb.mat(Mat::Brick);
     mb.box({p.x, p.y + h / 2, p.z}, {w, h, d}, hex(0xb07a5e));
     mb.mat(Mat::Concrete);
-    mb.bevelBox({p.x, p.y + h + 0.05f, p.z}, {w + 0.16f, 0.08f, d + 0.16f}, 0.015f, hex(0x9a968c));
+    mb.box({p.x, p.y + h + 0.05f, p.z}, {w + 0.16f, 0.08f, d + 0.16f}, hex(0x9a968c));
     for (float s : {-1.0f, 1.0f}) mb.box({p.x + s * (w / 2 - 0.08f), p.y + h + 0.22f, p.z}, {0.12f, 0.26f, 0.12f}, hex(0x8a867c));
-    mb.bevelBox({p.x, p.y + h + 0.38f, p.z}, {w + 0.24f, 0.07f, d + 0.24f}, 0.015f, hex(0x9a968c));
+    mb.box({p.x, p.y + h + 0.38f, p.z}, {w + 0.24f, 0.07f, d + 0.24f}, hex(0x9a968c));
 }
 
 }  // namespace
@@ -255,7 +255,7 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
     Rng r(seed + 17);
     const float plinth = 1.2f, fh = 2.8f;
     int floors = std::max(2, (int)std::lround((h - plinth - 0.8f) / fh));
-    bool tall = (seed % 5u) == 1u;   // some blocks are 9-storey
+    bool tall = ((seed * 2654435761u) >> 16) % 9u == 1u;   // a few blocks are 9-storey
     if (tall) floors = 9;
     const float top = plinth + floors * fh;          // roof slab level
     const int bays = std::max(3, 2 * (int)std::lround(w / 5.2f) + 1);
@@ -434,7 +434,6 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
         mb.box({0, top + 0.87f, 0.8f}, {1.0f, 0.05f, 1.0f}, hex(0x6a5a4a));
     }
     tvAntenna(mb, {w * 0.1f, top + 0.05f, -2.2f}, 2.6f, 0.3f);
-    tvAntenna(mb, {-w * 0.15f, top + 0.05f, -1.4f}, 2.2f, 1.2f);
 
     // ------------------------------------------------- entrance: steps, canopy, door, lamp
     if (entrance) {
@@ -522,7 +521,7 @@ void shopBuilding(MeshBuilder& mb, const std::string& name, Color body, Color aw
         reveals(mb, {h.x0, h.x1, h.y0 - 0.001f, h.y1}, -1.2f, shade(body, 0.9f), false);
         // shelves with goods
         mb.mat(Mat::Wood);
-        for (int row = 0; row < 3; row++) mb.bevelBox({s, 1.25f + row * 0.62f, fz - 0.95f}, {3.8f, 0.04f, 0.4f}, 0.01f, hex(0xb89a70));
+        for (int row = 0; row < 3; row++) mb.boxFaces({s, 1.25f + row * 0.62f, fz - 0.95f}, {3.8f, 0.04f, 0.4f}, 4 | 8 | 16, hex(0xb89a70));
         mb.mat(Mat::Plain);
         unsigned rr = seed * 31 + (s > 0 ? 7 : 3);
         for (int row = 0; row < 3; row++)
@@ -532,10 +531,10 @@ void shopBuilding(MeshBuilder& mb, const std::string& name, Color body, Color aw
                 Color cc = hex(0x4a6a8a + ((rr >> 4) & 0x7f7f7f));
                 float x = s - 1.75f + i * 0.33f, y = 1.27f + row * 0.62f;
                 if ((rr >> 20) % 3 == 0) {
-                    mb.cylinder({x, y + hgt / 2, fz - 0.95f}, 0.06f, 0.06f, hgt, cc, 8);
-                    mb.cylinder({x, y + hgt + 0.03f, fz - 0.95f}, 0.025f, 0.05f, 0.06f, cc, 8);
+                    mb.cylinder({x, y + hgt / 2, fz - 0.95f}, 0.06f, 0.06f, hgt, cc, 6, false);
+                    mb.cylinder({x, y + hgt + 0.03f, fz - 0.95f}, 0.025f, 0.05f, 0.06f, cc, 6, true);
                 } else {
-                    mb.bevelBox({x, y + hgt / 2, fz - 0.95f}, {wd, hgt, 0.18f}, 0.01f, cc);
+                    mb.boxFaces({x, y + hgt / 2, fz - 0.95f}, {wd, hgt, 0.18f}, 1 | 2 | 4 | 16, cc);
                 }
             }
         // frame with mullions + glass
@@ -695,8 +694,8 @@ void garage(MeshBuilder& mb, Color body, Color door) {
     mb.boxFaces({0, H / 2, -0.01f}, {W, H, D - 0.02f}, 1 | 2 | 32, body);
     // concrete lintel + roof slab with overhang, bitumen on top, drip edge
     mb.mat(Mat::Concrete);
-    mb.bevelBox({0, 2.6f, fz + 0.02f}, {4.7f, 0.3f, 0.1f}, 0.02f, hex(0x9a968c));
-    mb.bevelBox({0, H + 0.08f, 0.15f}, {W + 0.2f, 0.16f, D + 0.5f}, 0.03f, hex(0x8a867e));
+    mb.box({0, 2.6f, fz + 0.02f}, {4.7f, 0.3f, 0.1f}, hex(0x9a968c));
+    mb.box({0, H + 0.08f, 0.15f}, {W + 0.2f, 0.16f, D + 0.5f}, hex(0x8a867e));
     mb.mat(Mat::Roof);
     mb.plane(0, H + 0.165f, 0.15f, W + 0.15f, D + 0.45f, WHITE);
     mb.worldUV(false);
@@ -705,7 +704,7 @@ void garage(MeshBuilder& mb, Color body, Color door) {
     for (int leaf = 0; leaf < 2; leaf++) {
         float x0 = leaf ? 0.01f : -2.05f, x1 = leaf ? 2.05f : -0.01f;
         std::vector<Vector3> bot, topR;
-        const float P = 0.12f;
+        const float P = 0.17f;
         int n = (int)((x1 - x0) / P);
         for (int i = 0; i <= n; i++) {
             float xa = x0 + (x1 - x0) * i / n;
@@ -719,18 +718,18 @@ void garage(MeshBuilder& mb, Color body, Color door) {
         mb.surface({topR, bot}, door, false, 25);
         // frame (angle iron) around the leaf
         Color fc = shade(door, 0.8f);
-        mb.bevelBox({(x0 + x1) / 2, 2.4f, fz + 0.03f}, {x1 - x0, 0.06f, 0.04f}, 0.01f, fc);
-        mb.bevelBox({(x0 + x1) / 2, 0.08f, fz + 0.03f}, {x1 - x0, 0.06f, 0.04f}, 0.01f, fc);
-        mb.bevelBox({(x0 + x1) / 2, 1.25f, fz + 0.03f}, {x1 - x0, 0.05f, 0.04f}, 0.01f, fc);
-        for (float x : {x0 + 0.03f, x1 - 0.03f}) mb.bevelBox({x, 1.24f, fz + 0.03f}, {0.06f, 2.38f, 0.04f}, 0.01f, fc);
+        mb.box({(x0 + x1) / 2, 2.4f, fz + 0.03f}, {x1 - x0, 0.06f, 0.04f}, fc);
+        mb.box({(x0 + x1) / 2, 0.08f, fz + 0.03f}, {x1 - x0, 0.06f, 0.04f}, fc);
+        mb.box({(x0 + x1) / 2, 1.25f, fz + 0.03f}, {x1 - x0, 0.05f, 0.04f}, fc);
+        for (float x : {x0 + 0.03f, x1 - 0.03f}) mb.box({x, 1.24f, fz + 0.03f}, {0.06f, 2.38f, 0.04f}, fc);
         // hinges
         float hx = leaf ? x1 + 0.02f : x0 - 0.02f;
         for (float y : {0.4f, 2.0f}) mb.cylinder({hx, y, fz + 0.04f}, 0.03f, 0.03f, 0.18f, hex(0x3a3a3a), 8);
     }
     // hasp + padlock, number
     mb.mat(Mat::PaintedMetal);
-    mb.bevelBox({0, 1.3f, fz + 0.07f}, {0.3f, 0.06f, 0.03f}, 0.008f, hex(0x4a4a4a));
-    mb.bevelBox({0.05f, 1.2f, fz + 0.09f}, {0.08f, 0.1f, 0.04f}, 0.01f, hex(0x8a7a3a));
+    mb.box({0, 1.3f, fz + 0.07f}, {0.3f, 0.06f, 0.03f}, hex(0x4a4a4a));
+    mb.box({0.05f, 1.2f, fz + 0.09f}, {0.08f, 0.1f, 0.04f}, hex(0x8a7a3a));
     mb.torus({0.05f, 1.27f, fz + 0.09f}, 0.03f, 0.007f, hex(0x9a9a9a), 4, 8, kPi);
     unsigned num = (unsigned)(door.r * 7 + door.g * 3 + body.b) % 90 + 10;
     mb.mat(tex::signMaterial(std::to_string(num), Color{235, 235, 230, 255}, Color{30, 30, 30, 255}, 64, 48, false, false));
