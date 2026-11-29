@@ -358,8 +358,9 @@ void rat(MeshBuilder& mb, bool big) {
     }
 }
 
+void barrelMat(MeshBuilder& mb, Color c, gfx::MatId m);
 void radBarrel(MeshBuilder& mb) {
-    barrel(mb, hex(0xc8a818));
+    barrelMat(mb, hex(0xc8a818), (gfx::MatId)Mat::PaintedMetal);
     // trefoil (3 black sectors + hub) as a decal on the front
     mb.mat(Mat::Plain);
     for (int k = 0; k < 3; k++) {

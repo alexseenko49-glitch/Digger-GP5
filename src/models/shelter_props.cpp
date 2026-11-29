@@ -8,6 +8,7 @@
 
 namespace models {
 using gfx::Mat;
+void barrelMat(MeshBuilder& mb, Color c, gfx::MatId m);
 using namespace detail;
 
 namespace {
@@ -486,9 +487,11 @@ void ladder(MeshBuilder& mb, float height) {
     }
 }
 
-void barrel(MeshBuilder& mb, Color c) {
+void barrel(MeshBuilder& mb, Color c) { barrelMat(mb, c, (gfx::MatId)Mat::RustMetal); }
+
+void barrelMat(MeshBuilder& mb, Color c, gfx::MatId m) {
     // 200 l steel drum: two rolling hoops, chime rims, bung
-    mb.mat(Mat::RustMetal);
+    mb.mat(m);
     mb.lathe({{0.0f, 0.02f}, {0.3f, 0.02f}, {0.33f, 0.0f}, {0.35f, 0.03f}, {0.34f, 0.06f}, {0.34f, 0.28f}, {0.36f, 0.3f}, {0.34f, 0.32f},
               {0.34f, 0.58f}, {0.36f, 0.6f}, {0.34f, 0.62f}, {0.34f, 0.84f}, {0.35f, 0.87f}, {0.33f, 0.9f}, {0.3f, 0.88f}, {0.0f, 0.88f}},
              c, 14, 40);

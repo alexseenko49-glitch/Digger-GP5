@@ -111,7 +111,7 @@ bool showcase(MeshBuilder& mb, const std::string& what) {
         at(-1.2f, 0, 0, [&] { rat(mb, false); });
         at(0, 0, 0, [&] { rat(mb, true); });
         at(1.6f, 0, 0, [&] { radBarrel(mb); });
-        at(0, 0, -1.2f, [&] { mb.translate(0, 0.7f, 0); noticeBoard(mb); });
+        at(0, -1.2f, 0, [&] { mb.translate(0, 0.7f, 0); noticeBoard(mb); });
     } else {
         return false;
     }
