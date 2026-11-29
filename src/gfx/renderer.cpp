@@ -180,6 +180,30 @@ void Renderer::endScene() {
     inScene_ = false;
 }
 
+void Renderer::renderStandalone(const MeshSet& ms, const Matrix& xf, const Camera3D& cam, const LightEnv& env,
+                                RenderTexture2D target, Color clear) {
+    Camera3D savedCam = cam_;
+    LightEnv savedEnv = env_;
+    cam_ = cam;
+    env_ = env;
+    BeginTextureMode(target);
+    ClearBackground(clear);
+    BeginMode3D(cam_);
+    applyFrameUniforms();
+    std::vector<Item> trans;
+    for (auto& p : ms.parts) {
+        Item it{&p, xf, WHITE, 0};
+        if (material(p.mat).transparent) trans.push_back(it); else drawItem(it);
+    }
+    rlDisableDepthMask();
+    for (auto& it : trans) drawItem(it);
+    rlEnableDepthMask();
+    EndMode3D();
+    EndTextureMode();
+    cam_ = savedCam;
+    env_ = savedEnv;
+}
+
 void Renderer::present() {
     BeginShaderMode(post_);
     setF(post_, pVig_, 0.35f + env_.night * 0.25f);

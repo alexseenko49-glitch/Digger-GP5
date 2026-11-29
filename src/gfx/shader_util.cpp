@@ -4,7 +4,7 @@
 namespace gfx {
 
 std::string glslPrefix(bool fragment) {
-#if defined(DIGGER_ANDROID)
+#if defined(DIGGER_ANDROID) || defined(DIGGER_GLES)
     std::string s = "#version 300 es\n";
     s += fragment ? "precision highp float;\nprecision mediump int;\n" : "precision highp float;\n";
     s += "#define GLES 1\n";

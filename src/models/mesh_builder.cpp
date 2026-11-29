@@ -1,6 +1,7 @@
 #include "models/mesh_builder.h"
 #include "raymath.h"
 #include "rlgl.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 

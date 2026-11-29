@@ -194,7 +194,7 @@ std::vector<Rect2> buildCity(Game& g) {
     mb.mat(Mat::PanelFacade);
     for (int i = 0; i < 24; i++) {
         float a = i / 24.0f * 2 * PI;
-        float r = 230 + (i % 3) * 8;
+        float r = 300 + (i % 3) * 10;
         float hgt = 25 + (i * 37 % 20);
         mb.push(); mb.translate(cosf(a) * r, 0, sinf(a) * r); mb.rotateY(-a + PI / 2);
         mb.box({0, hgt / 2, 0}, {30, hgt, 12}, hex(0xb8b4ac));
@@ -205,7 +205,7 @@ std::vector<Rect2> buildCity(Game& g) {
     // street lamps as point lights (used at night; renderer picks the nearest)
     Zone* out = w.zone("out");
     for (float x = -141; x <= 150; x += 24)
-        for (float q : {-1.f, 1.f}) out->lights.push_back({{x, 5.7f, q * 8.3f - q * 1.6f}, {1.0f, 0.85f, 0.6f}, 1.4f, 16});
+        for (float q : {-1.f, 1.f}) out->lights.push_back({{x, 5.7f, q * 8.3f - q * 1.6f}, {1.0f, 0.85f, 0.6f}, 2.6f, 18});
     return areas;
 }
 

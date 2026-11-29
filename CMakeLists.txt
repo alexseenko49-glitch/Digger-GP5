@@ -18,8 +18,15 @@ if(ANDROID)
     set(PLATFORM "Android" CACHE STRING "raylib platform" FORCE)
     set(OPENGL_VERSION "ES 3.0" CACHE STRING "raylib GL version" FORCE)
 else()
+    # DIGGER_DESKTOP_GLES=ON builds the desktop binary against OpenGL ES 3.0 (GLSL ES 300),
+    # i.e. the same shader dialect as Android — used to validate shaders without a phone.
+    option(DIGGER_DESKTOP_GLES "Desktop build using OpenGL ES 3.0 (Android shader check)" OFF)
     set(PLATFORM "Desktop" CACHE STRING "raylib platform" FORCE)
-    set(OPENGL_VERSION "3.3" CACHE STRING "raylib GL version" FORCE)
+    if(DIGGER_DESKTOP_GLES)
+        set(OPENGL_VERSION "ES 3.0" CACHE STRING "raylib GL version" FORCE)
+    else()
+        set(OPENGL_VERSION "3.3" CACHE STRING "raylib GL version" FORCE)
+    endif()
 endif()
 add_subdirectory(third_party/raylib EXCLUDE_FROM_ALL)
 
@@ -42,6 +49,10 @@ else()
     target_compile_definitions(digger PRIVATE DIGGER_DESKTOP=1)
     find_package(Threads REQUIRED)
     target_link_libraries(digger PRIVATE raylib Threads::Threads m dl)
+    if(DIGGER_DESKTOP_GLES)
+        target_compile_definitions(digger PRIVATE DIGGER_GLES=1)
+        target_link_libraries(digger PRIVATE GLESv2)
+    endif()
     # Copy assets next to the binary so `build/digger` works from any CWD.
     add_custom_command(TARGET digger POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory

@@ -1906,7 +1906,7 @@ void rlActiveDrawBuffers(int count)
             };
 
 #if defined(GRAPHICS_API_OPENGL_ES3)
-            glDrawBuffersEXT(count, buffers);
+            glDrawBuffers(count, buffers);   // DIGGER PATCH: core in GLES 3.0 (EXT symbol is not exported everywhere)
 #else
             glDrawBuffers(count, buffers);
 #endif

@@ -53,11 +53,11 @@ int runApp(const AppOptions& opts, AppDelegate& app) {
     SetExitKey(KEY_NULL);
     if (!headless) SetTargetFPS(60);
     if (!opts.saveDir.empty()) setSaveDir(opts.saveDir);
+    else if (opts.fixedStep() && !kAndroid) setSaveDir(std::string(GetApplicationDirectory()) + (opts.autotest ? "test_save" : "screenshot_save"));
     platformInit();
     if (opts.touch) setTouchUI(true);
     assetsInit();
-    audio::init();
-    if (headless) audio::setMasterVolume(0);
+    if (!headless) audio::init();   // headless runs (xvfb, CI) have no sound device
 
     if (!app.init(opts)) {
         LOGE("DIGGER: init failed");

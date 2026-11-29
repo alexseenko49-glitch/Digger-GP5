@@ -47,7 +47,7 @@ void weatherDraw(const Camera3D& cam, const LightEnv& env, float t) {
             float x = wrap(p.x + sinf(t * 0.4f + i * 1.7f) * 0.6f, c.x, 16);
             float y = wrap(p.y + sinf(t * 0.3f + i * 2.3f) * 0.4f, c.y, 7);
             float z = wrap(p.z + cosf(t * 0.35f + i * 0.9f) * 0.6f, c.z, 16);
-            rlColor4ub(255, 233, 196, 120);
+            rlColor4ub(255, 233, 196, 60);
             rlVertex3f(x, y, z);
             rlVertex3f(x + 0.012f, y + 0.012f, z);
         }

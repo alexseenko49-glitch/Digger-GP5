@@ -43,6 +43,10 @@ public:
 
     Shader litShader() const { return lit_; }
 
+    // Renders a mesh set alone into a render texture (inventory icons, previews).
+    void renderStandalone(const MeshSet& ms, const Matrix& xf, const Camera3D& cam, const LightEnv& env,
+                          RenderTexture2D target, Color clear);
+
 private:
     struct Item { const MeshPart* part; Matrix xf; Color tint; float depth; };
     void ensureTarget();

@@ -1,1 +1,18 @@
-build*/
+# build outputs
+/build/
+/build-*/
+android/.gradle/
+android/app/.cxx/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab
+# local test output
+/shots/
+test_save/
+screenshot_save/
+*.o
+.DS_Store
+.idea/
+*.iml

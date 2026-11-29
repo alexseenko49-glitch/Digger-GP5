@@ -105,7 +105,7 @@ void main() {
         }
         col = albedo * light + specAcc;
         col += albedo * uMat.z;
-        col += albedo * uMat.w * tex.a * uFlags.y * 2.2;   // lit windows at night (mask in alpha)
+        col += vec3(1.0, 0.78, 0.48) * albedo * uMat.w * tex.a * uFlags.y * 1.3;   // lit windows at night (mask in alpha)
         col = aces(col * uExposure);
     }
     float alpha = base.a;

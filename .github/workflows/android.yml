@@ -1,0 +1,77 @@
+name: build
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK (debug)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK, CMake, platform
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: digger-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  desktop:
+    name: Linux desktop build + autotest + screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev \
+            libx11-dev libasound2-dev xvfb mesa-utils
+
+      - name: Configure & build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j4
+
+      - name: Autotest
+        run: xvfb-run -a -s "-screen 0 1280x720x24" ./build/digger --autotest
+
+      - name: Screenshots
+        run: |
+          mkdir -p shots
+          for s in menu city shelter apartment shop inventory; do
+            xvfb-run -a -s "-screen 0 1280x720x24" ./build/digger --screenshot shots/$s.png --scene $s --time day
+          done
+          xvfb-run -a -s "-screen 0 1280x720x24" ./build/digger --screenshot shots/city_night.png --scene city --time night
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: digger-screenshots
+          path: shots/*.png
