@@ -69,7 +69,8 @@ void Renderer::buildShaders() {
     Settings st = settings();
     std::string defs = "#define QUALITY " + std::to_string(quality_) + "\n";
     if (!hdrIsFloat()) defs += "#define HDR_LDR 1\n";
-    std::string volDefs = defs + "#define VOL_STEPS " + std::to_string(st.volSteps) + "\n";
+    std::string volDefs = defs + "#define VOL_STEPS " + std::to_string(st.volSteps) + "\n#define FOG_STEPS " +
+                          std::to_string(quality_ == 0 ? 6 : quality_ == 1 ? 10 : 16) + "\n";
     if (st.spotShadow) volDefs += "#define VOL_SHADOW 1\n";
     using namespace shaders;
     std::string common = kCommon;
@@ -173,7 +174,7 @@ void Renderer::ensureTargets() {
     destroyTargets();
     scene_ = rtCreate(w, h, ColorFmt::HDR, true, true, false);
     if (st.fxaa) ldr_ = rtCreate(w, h, ColorFmt::RGBA8, false, true);
-    volRT_ = rtCreate(std::max(16, w / 2), std::max(16, h / 2), ColorFmt::HDR, false, true);
+    volRT_ = rtCreate(std::max(16, w / 2), std::max(16, h / 2), ColorFmt::HDRA, false, true);
     envRT_ = rtCreate(128, 64, ColorFmt::HDR, false, true);
     glBindTexture(GL_TEXTURE_2D, envRT_.color);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -206,6 +207,7 @@ void Renderer::beginScene(const Camera3D& cam, const LightEnv& env, float time) 
     stats_ = {};
     opaque_.clear();
     transparent_.clear();
+    fogVols_.clear();
     inScene_ = true;
     sceneReady_ = false;
     prepareFrame();
@@ -232,13 +234,13 @@ void Renderer::prepareFrame() {
             lin_.sunDir = {hz.x * hy, maxY, hz.z * hy};
         }
     }
-    lin_.sunColor = Vector3Scale(lin3(env_.sunColor), env_.sunIntensity * 2.4f);
-    float amb = env_.ambientIntensity * 1.15f;
+    lin_.sunColor = Vector3Scale(lin3(env_.sunColor), env_.sunIntensity * 1.7f);
+    float amb = env_.ambientIntensity * 0.8f;
     lin_.skyAmbient = Vector3Scale(lin3(env_.skyAmbient), amb);
     lin_.groundAmbient = Vector3Scale(lin3(env_.groundAmbient), amb);
-    lin_.fogColor = lin3(env_.fogColor);
-    lin_.skyTop = lin3(env_.skyTop);
-    lin_.skyHorizon = lin3(env_.skyHorizon);
+    lin_.fogColor = Vector3Scale(lin3(env_.fogColor), env_.drawSky ? 1.3f : 1.0f);
+    lin_.skyTop = Vector3Scale(lin3(env_.skyTop), 1.3f);   // sky radiance vs. lowered day exposure
+    lin_.skyHorizon = Vector3Scale(lin3(env_.skyHorizon), 1.3f);
     if (env_.drawSky && env_.rain > 0.01f) {   // overcast: weaker direct sun, greyer sky, more diffuse light
         float r = sat01(env_.rain);
         lin_.sunColor = Vector3Scale(lin_.sunColor, 1 - 0.72f * r);
@@ -360,11 +362,11 @@ void Renderer::computeGrade() {
             g.wb = Vector3Lerp(Vector3Lerp(dayWB, lowWB, low), nightWB, night);
             g.lift = Vector3Lerp({0.0f, 0.004f, 0.012f}, {0.004f, 0.012f, 0.03f}, night);
             g.gain = Vector3Lerp({1.0f, 1.0f, 1.0f}, {0.97f, 1.0f, 1.04f}, night);
-            g.sat = 1.08f + low * 0.08f - night * 0.3f;
+            g.sat = 1.0f + low * 0.1f - night * 0.25f;
             g.con = 1.06f + low * 0.04f;
             g.vignette = 0.28f + night * 0.25f;
             g.grain = 0.012f + night * 0.025f;
-            g.exposure = exposure * (0.78f + night * 1.0f);
+            g.exposure = exposure * (0.64f + night * 1.3f);
             g.bloom = 0.05f + night * 0.06f + env_.rain * 0.03f;
             break;
         }
@@ -375,7 +377,7 @@ void Renderer::computeGrade() {
             g.con = 1.05f;
             g.vignette = 0.38f;
             g.grain = 0.018f;
-            g.exposure = exposure * 1.0f;
+            g.exposure = exposure * 1.35f;
             g.bloom = 0.07f;
             break;
         case gfx::Grade::Shelter:
@@ -387,7 +389,7 @@ void Renderer::computeGrade() {
             g.con = 1.14f;
             g.vignette = 0.6f;
             g.grain = 0.035f;
-            g.exposure = exposure * 1.25f;
+            g.exposure = exposure * 1.7f;
             g.bloom = 0.09f;
             break;
     }
@@ -422,6 +424,15 @@ void Renderer::draw(const MeshSet& ms, const Matrix& xf, Color tint) {
         if (md.transparent || tint.a < 255) transparent_.push_back(it);
         else opaque_.push_back(it);
     }
+}
+
+void Renderer::drawFogVolume(const FogVolume& v) {
+    if (!inScene_) return;
+    Vector3 h = Vector3Scale(v.size, 0.5f);
+    float r = Vector3Length(h);
+    for (auto& p : frustum_)
+        if (p.x * v.center.x + p.y * v.center.y + p.z * v.center.z + p.w < -r) return;
+    fogVols_.push_back(v);
 }
 
 void Renderer::drawPart(const MeshPart& p, const Matrix& xf, Color tint) {
@@ -710,6 +721,26 @@ void Renderer::volumetricPass() {
     setM(s, loc(s, "uSpotVP"), spotVP_);
     setV4(s, loc(s, "uSpotP"), {0, 0.0004f, 0, spotShadowOn_ ? 1.0f : 0.0f});
     setV4(s, loc(s, "uVolP"), {dPts, 60.0f, fmodf(time_ * 13.0f, 1.0f), dSpot});
+    // fog volumes (nearest first)
+    std::sort(fogVols_.begin(), fogVols_.end(), [&](const FogVolume& a, const FogVolume& b) {
+        return Vector3DistanceSqr(a.center, cam_.position) < Vector3DistanceSqr(b.center, cam_.position);
+    });
+    int nf = std::min((int)fogVols_.size(), kMaxFogVolumes);
+    Vector4 fc[kMaxFogVolumes]{}, fh[kMaxFogVolumes]{}, fcol[kMaxFogVolumes]{};
+    for (int i = 0; i < nf; i++) {
+        const FogVolume& v = fogVols_[i];
+        Vector3 c = lin3(v.color);
+        fc[i] = {v.center.x, v.center.y, v.center.z, v.density};
+        fh[i] = {v.size.x * 0.5f, v.size.y * 0.5f, v.size.z * 0.5f, v.noiseScale};
+        fcol[i] = {c.x, c.y, c.z, v.glow};
+    }
+    setI(s, loc(s, "uNumFog"), nf);
+    SetShaderValueV(s, loc(s, "uFogC"), fc, SHADER_UNIFORM_VEC4, kMaxFogVolumes);
+    SetShaderValueV(s, loc(s, "uFogH"), fh, SHADER_UNIFORM_VEC4, kMaxFogVolumes);
+    SetShaderValueV(s, loc(s, "uFogCol"), fcol, SHADER_UNIFORM_VEC4, kMaxFogVolumes);
+    Vector3 amb = Vector3Scale(Vector3Add(lin_.skyAmbient, lin_.groundAmbient), 0.5f);
+    setV3(s, loc(s, "uFogAmb"), amb);
+    setF(s, loc(s, "uTime"), fmodf(time_, 1000.0f));
     glUseProgram(vol_.id);
     fsDraw();
     passEnd();

@@ -5,7 +5,7 @@
 
 namespace gfx {
 
-enum class ColorFmt { None, RGBA8, R8, HDR };   // HDR = R11G11B10F / RGBA16F / RGBA8 fallback
+enum class ColorFmt { None, RGBA8, R8, HDR, HDRA };   // HDR = R11G11B10F / RGBA16F / RGBA8 fallback; HDRA = RGBA16F / RGBA8
 
 struct RT {
     unsigned fbo = 0, color = 0, depth = 0;

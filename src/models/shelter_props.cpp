@@ -545,18 +545,17 @@ void noteOnBox(MeshBuilder& mb) {
 void cageLamp(MeshBuilder& mb, bool lit) {
     Color body = hex(0x3a3e3a);
     mb.mat(Mat::PaintedMetal);
-    mb.cylinder({0, -0.03f, 0}, 0.11f, 0.11f, 0.06f, body, 12);
+    mb.cylinder({0, -0.03f, 0}, 0.11f, 0.11f, 0.06f, body, 8);
     mb.mat(lit ? xmat(XMat::Lamp) : xmat(XMat::Ceramic));
-    mb.sphereCap({0, -0.06f, 0}, 0.085f, lit ? hex(0xffe0a0) : hex(0xd8d4c8), kPi / 2, kPi / 2, 4, 12);
+    mb.sphereCap({0, -0.06f, 0}, 0.085f, lit ? hex(0xffe0a0) : hex(0xd8d4c8), kPi / 2, kPi / 2, 2, 8);
     mb.mat(Mat::PaintedMetal);
-    for (int i = 0; i < 4; i++) {
-        float a = i * kPi / 4;
-        mb.push(); mb.translate(0, -0.06f, 0); mb.rotateY(a);
-        mb.torus({0, 0, 0}, 0.1f, 0.006f, body, 3, 10, kPi);
+    for (int i = 0; i < 2; i++) {
+        mb.push(); mb.translate(0, -0.06f, 0); mb.rotateY(i * kPi / 2);
+        mb.torus({0, 0, 0}, 0.1f, 0.006f, body, 3, 6, kPi);
         mb.pop();
     }
-    mb.push(); mb.translate(0, -0.06f, 0); mb.rotateX(kPi / 2);
-    mb.torus({0, 0, 0}, 0.1f, 0.006f, body, 3, 14);
+    mb.push(); mb.translate(0, -0.08f, 0); mb.rotateX(kPi / 2);
+    mb.torus({0, 0, 0}, 0.095f, 0.006f, body, 3, 8);
     mb.pop();
 }
 
@@ -565,12 +564,16 @@ void pipeRun(MeshBuilder& mb, float len, int count, Color c) {
     for (int i = 0; i < count; i++) {
         float y = -i * 0.16f, z = 0.12f, r = i == 0 ? 0.06f : 0.04f;
         cylX(mb, {0, y, z}, r, len, shade(c, 1.0f - 0.08f * i), 8, false);
-        for (float x = -len / 2 + 0.5f; x < len / 2; x += 3.0f) flangeRing(mb, {x, y, z}, r, shade(c, 0.8f), false);
+        for (float x = -len / 2 + 0.5f; x < len / 2; x += 4.0f) {
+            mb.push(); mb.translate(x, y, z); mb.rotateZ(kPi / 2);
+            mb.cylinder({0, 0, 0}, r * 1.35f, r * 1.35f, 0.04f, shade(c, 0.8f), 8, true);
+            mb.pop();
+        }
     }
     mb.mat(Mat::PaintedMetal);
-    for (float x = -len / 2 + 0.3f; x < len / 2; x += 1.5f) {
-        mb.bevelBox({x, -(count - 1) * 0.08f, 0.04f}, {0.05f, count * 0.16f + 0.08f, 0.08f}, 0.01f, hex(0x3a3a34));
-        for (int i = 0; i < count; i++) mb.boxFaces({x, -i * 0.16f, 0.12f}, {0.03f, 0.03f, 0.18f}, 63, hex(0x3a3a34));
+    for (float x = -len / 2 + 0.3f; x < len / 2; x += 2.5f) {
+        mb.boxFaces({x, -(count - 1) * 0.08f, 0.03f}, {0.05f, count * 0.16f + 0.08f, 0.06f}, 1 | 2 | 4 | 8 | 16, hex(0x3a3a34));
+        for (int i = 0; i < count; i++) mb.boxFaces({x, -i * 0.16f, 0.12f}, {0.03f, 0.03f, 0.18f}, 1 | 2 | 4 | 8 | 16, hex(0x3a3a34));
     }
 }
 
@@ -579,7 +582,7 @@ void cableTray(MeshBuilder& mb, float len) {
     mb.mat(Mat::PaintedMetal);
     mb.boxFaces({0, -0.3f, 0}, {len, 0.01f, 0.3f}, 4 | 8, m);
     for (float s : {-1.0f, 1.0f}) mb.boxFaces({0, -0.26f, s * 0.15f}, {len, 0.08f, 0.01f}, 4 | 16 | 32, m);
-    for (float x = -len / 2 + 0.4f; x < len / 2; x += 1.6f) {
+    for (float x = -len / 2 + 0.4f; x < len / 2; x += 2.5f) {
         detail::rod(mb, {x, 0, -0.15f}, {x, -0.31f, -0.15f}, 0.02f, hex(0x4a4a44));
         detail::rod(mb, {x, 0, 0.15f}, {x, -0.31f, 0.15f}, 0.02f, hex(0x4a4a44));
     }

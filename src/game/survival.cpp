@@ -57,6 +57,7 @@ void Game::placeHazards() {
             float w = h.x1 - h.x0, d = h.z1 - h.z0;
             h.prop = world.addProp(S.zone, &gasCloudMesh(std::round(w * 10) / 10, 3.6f, std::round(d * 10) / 10),
                                    MatrixTranslate((h.x0 + h.x1) / 2, UY + 0.02f, (h.z0 + h.z1) / 2));
+            if (Prop* gp = world.prop(h.prop)) gp->visible = false;   // drawn as a gfx::FogVolume (render.cpp)
             S.hazards.push_back(h);
         }
         // flooded room

@@ -590,16 +590,22 @@ void Game::generateShelters(unsigned) {
                 {
                     float cx = (x0 + x1) / 2, len = x1 - x0;
                     G.Bq(len, 0.02f, 0.18f, 0xc8a030, cx, 0.02f, sz + 3, false, M(Mat::Plain));
-                    for (float zz : {sz + 0.45f, sz + 5.55f}) {
-                        B.mb.mat(Mat::RustMetal);
+                    for (float zz : {sz + 0.3f, sz + 5.7f}) {   // pipe runs on brackets (models::pipeRun)
                         B.mb.push();
-                        B.mb.translate(cx, UY + 3.5f, zz);
-                        B.mb.rotateZ(PI / 2);
-                        B.mb.cylinder({0, 0, 0}, 0.09f, 0.09f, len - 1, hex(pick(std::vector<unsigned>{0x6a4a3a, 0x4a5a6a, 0x6a6a60})), 10);
+                        B.mb.translate(cx, UY + 3.55f, zz);
+                        if (zz > sz + 3) B.mb.rotateY(PI);
+                        models::pipeRun(B.mb, len - 1, 2, hex(pick(std::vector<unsigned>{0x6a4a3a, 0x4a5a6a, 0x6a6a60})));
                         B.mb.pop();
                     }
+                    B.mb.push();
+                    B.mb.translate(cx, UY + 4.0f, sz + 1.0f);
+                    models::cableTray(B.mb, len - 1);
+                    B.mb.pop();
                     for (float x = x0 + 3; x < x1 - 1; x += 6) {
-                        G.Bq(0.6f, 0.07f, 0.25f, 0x444444, x, 3.9f, sz + 3, false, M(Mat::Plain));
+                        B.mb.push();
+                        B.mb.translate(x, UY + 4.0f, sz + 3);
+                        models::cageLamp(B.mb, false);
+                        B.mb.pop();
                         if (((int)(x - x0) / 6) % 2 == 0) Z.lights.push_back({{x, UY + 3.6f, sz + 3}, {1.0f, 0.92f, 0.75f}, 0.9f, 10});
                     }
                     for (auto [x, d] : {std::pair{x0 + 0.45f, 1.f}, {x1 - 0.45f, -1.f}}) {

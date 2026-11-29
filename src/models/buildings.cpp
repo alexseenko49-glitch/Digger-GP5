@@ -663,7 +663,7 @@ void shelterEntrance(MeshBuilder& mb, float w, float h, Color body) {
     mb.bevelBox({0, 0.06f, fz + 0.04f}, {3.0f, 0.12f, 0.1f}, 0.015f, rc);
     for (float y : {0.3f, 1.3f}) mb.cylinder({-1.52f, y, fz + 0.1f}, 0.035f, 0.035f, 0.16f, hex(0x5a3018), 8);
     // the open hatch leaf leaning on the wall to the right
-    mb.push(); mb.translate(std::min(w / 2 - 0.2f, 2.35f), 0.82f, fz + 0.1f); mb.rotateY(-1.45f);
+    mb.push(); mb.translate(std::min(w / 2 - 0.25f, 2.3f), 0.82f, fz + 0.35f); mb.rotateY(-1.0f);
     mb.bevelBox({0, 0, 0}, {1.3f, 1.62f, 0.06f}, 0.01f, hex(0x5a4a3a));
     for (float y : {-0.5f, 0.0f, 0.5f}) mb.bevelBox({0, y, 0.04f}, {1.2f, 0.06f, 0.04f}, 0.01f, hex(0x4a3a2a));
     mb.pop();

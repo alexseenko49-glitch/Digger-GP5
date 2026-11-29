@@ -56,4 +56,17 @@ struct LightEnv {
 
 constexpr int kMaxPointLights = 8;
 
+// Local participating-media volume (gas clouds, smoke): an axis-aligned box filled with
+// noise-animated fog, ray-marched in the half-res volumetric pass against the scene depth
+// (soft where it meets geometry), lit by ambient + flashlight + lamps, absorbs what is behind.
+struct FogVolume {
+    Vector3 center{};
+    Vector3 size{4, 3, 4};
+    Vector3 color{0.55f, 0.75f, 0.25f};   // scattering albedo (sRGB)
+    float density = 0.28f;               // extinction per metre at the dense bottom
+    float glow = 0.02f;                  // faint self-illumination (keeps it readable in the dark)
+    float noiseScale = 1.0f;
+};
+constexpr int kMaxFogVolumes = 4;
+
 }  // namespace gfx

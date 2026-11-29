@@ -550,8 +550,43 @@ uniform vec4 uSpotCol;    // rgb, inner cos
 uniform mat4 uSpotVP;
 uniform vec4 uSpotP;      // -, bias, -, shadow enabled
 uniform vec4 uVolP;       // density (points), max distance, time, density (spot)
-uniform vec4 uSunV;       // sun-dir scatter (unused: xyz dir, w strength)
+uniform int uNumFog;
+uniform vec4 uFogC[4];    // centre, density
+uniform vec4 uFogH[4];    // half size, noise scale
+uniform vec4 uFogCol[4];  // linear albedo, glow
+uniform vec3 uFogAmb;
+uniform float uTime;
 out vec4 finalColor;
+#ifndef FOG_STEPS
+#define FOG_STEPS 8
+#endif
+float hash13(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y);
+    float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y);
+    return mix(a, b, f.z);
+}
+vec3 lightAtP(vec3 p) {
+    vec3 l = uFogAmb;
+    for (int i = 0; i < 4; i++) {
+        if (i >= uNumPts) break;
+        float d = length(uPtPos[i].xyz - p);
+        if (d < uPtPos[i].w) l += uPtCol[i].rgb * pointAtten(d, uPtPos[i].w);
+    }
+    if (uSpotPos.w > 0.0) {
+        vec3 lv = p - uSpotPos.xyz;
+        float d = length(lv);
+        float cone = smoothstep(uSpotDir.w, uSpotCol.w, dot(lv / max(d, 1e-3), uSpotDir.xyz));
+        l += uSpotCol.rgb * spotAtten(d, uSpotPos.w) * cone * smoothstep(0.4, 2.5, d);
+    }
+    return l;
+}
 #ifndef VOL_STEPS
 #define VOL_STEPS 8
 #endif
@@ -598,7 +633,37 @@ void main() {
         }
         acc += uSpotCol.rgb * sacc * dt * uVolP.w;
     }
-    finalColor = encHdr(acc, 1.0);
+    // local fog volumes (gas): front-to-back scattering + absorption
+    float T = 1.0;
+    vec3 scat = vec3(0.0);
+    float jit2 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 17.0, vec2(0.06711056, 0.00583715))) + uVolP.z * 3.17);
+    for (int v = 0; v < 4; v++) {
+        if (v >= uNumFog) break;
+        vec3 c = uFogC[v].xyz, hs = uFogH[v].xyz;
+        vec3 inv = 1.0 / (rd + vec3(1e-6));
+        vec3 t0 = (c - hs - uCamPos) * inv, t1 = (c + hs - uCamPos) * inv;
+        vec3 tmn = min(t0, t1), tmx = max(t0, t1);
+        float tn = max(max(max(tmn.x, tmn.y), tmn.z), 0.0);
+        float tf = min(min(min(tmx.x, tmx.y), tmx.z), L);
+        if (tf <= tn) continue;
+        float dt = (tf - tn) / float(FOG_STEPS);
+        float ns = uFogH[v].w;
+        for (int k = 0; k < FOG_STEPS; k++) {
+            vec3 p = uCamPos + rd * (tn + (float(k) + jit2) * dt);
+            vec3 q = (p - c) / hs;
+            float edge = smoothstep(1.0, 0.55, max(abs(q.x), abs(q.z))) * smoothstep(1.0, 0.6, q.y);
+            float hgt = mix(1.4, 0.2, clamp(q.y * 0.5 + 0.5, 0.0, 1.0));
+            vec3 w = vec3(uTime * 0.07, uTime * 0.025, uTime * 0.05);
+            float n = noise3(p * 0.55 * ns + w) * 0.6 + noise3(p * 1.7 * ns - w * 1.6) * 0.4;
+            float dens = uFogC[v].w * edge * hgt * smoothstep(0.2, 0.8, n);
+            if (dens <= 0.0) continue;
+            vec3 Li = lightAtP(p) + vec3(uFogCol[v].w);
+            float a = exp(-dens * dt);
+            scat += T * (1.0 - a) * Li * uFogCol[v].rgb;
+            T *= a;
+        }
+    }
+    finalColor = vec4(encHdr(acc * T + scat, 1.0).rgb, T);
 }
 )GLSL";
 
@@ -619,9 +684,11 @@ void main() {
     vec3 col = decHdr(texture(uScene, vUv).rgb);
     if (uBloomP.z > 0.5) {
         vec2 t = uVolTexel * 0.75;
-        vec3 v = decHdr(texture(uVol, vUv + vec2(-t.x, -t.y)).rgb) + decHdr(texture(uVol, vUv + vec2(t.x, -t.y)).rgb) +
-                 decHdr(texture(uVol, vUv + vec2(-t.x, t.y)).rgb) + decHdr(texture(uVol, vUv + vec2(t.x, t.y)).rgb);
-        col += v * 0.25;
+        vec4 s0 = texture(uVol, vUv + vec2(-t.x, -t.y)), s1 = texture(uVol, vUv + vec2(t.x, -t.y));
+        vec4 s2 = texture(uVol, vUv + vec2(-t.x, t.y)), s3 = texture(uVol, vUv + vec2(t.x, t.y));
+        vec3 v = decHdr(s0.rgb) + decHdr(s1.rgb) + decHdr(s2.rgb) + decHdr(s3.rgb);
+        float tr = (s0.a + s1.a + s2.a + s3.a) * 0.25;
+        col = col * tr + v * 0.25;
     }
     col += texture(uBloom, vUv).rgb * uBloomP.y * uBloomP.x;
     col *= uGradeP.z * uWB;

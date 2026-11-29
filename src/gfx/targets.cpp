@@ -6,7 +6,7 @@
 namespace gfx {
 
 static GLenum g_hdrIF = GL_RGBA8, g_hdrF = GL_RGBA, g_hdrT = GL_UNSIGNED_BYTE;
-static bool g_hdrFloat = false;
+static bool g_hdrFloat = false, g_hdraFloat = false;
 static const char* g_hdrName = "RGBA8";
 static unsigned g_vao = 0;
 
@@ -44,6 +44,7 @@ bool hdrInit(bool forceLdr) {
             g_hdrIF = GL_RGBA16F; g_hdrF = GL_RGBA; g_hdrT = GL_HALF_FLOAT; g_hdrFloat = true; g_hdrName = "RGBA16F";
         }
     }
+    g_hdraFloat = g_hdrFloat && tryFormat(GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT);
     LOGI("gfx: HDR target format %s", g_hdrName);
     return g_hdrFloat;
 }
@@ -68,6 +69,7 @@ RT rtCreate(int w, int h, ColorFmt color, bool depthTex, bool linear, bool shado
         GLenum ifmt = GL_RGBA8, fmt = GL_RGBA, type = GL_UNSIGNED_BYTE;
         if (color == ColorFmt::R8) { ifmt = GL_R8; fmt = GL_RED; }
         if (color == ColorFmt::HDR) { ifmt = g_hdrIF; fmt = g_hdrF; type = g_hdrT; }
+        if (color == ColorFmt::HDRA && g_hdraFloat) { ifmt = GL_RGBA16F; fmt = GL_RGBA; type = GL_HALF_FLOAT; }
         glGenTextures(1, &rt.color);
         glBindTexture(GL_TEXTURE_2D, rt.color);
         glTexImage2D(GL_TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, nullptr);

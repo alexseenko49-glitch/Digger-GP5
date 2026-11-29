@@ -96,6 +96,16 @@ void Game::drawWorld() {
             r.draw(ratMesh(rt.big), m);
         }
     if (!menuView) drawHand();
+    // gas rooms: soft animated fog volumes (gfx)
+    if (Shelter* S = curShelter())
+        if (S->zone == zone)
+            for (auto& h : S->hazards)
+                if (h.kind == HazardKind::Gas) {
+                    gfx::FogVolume v;
+                    v.center = {(h.x0 + h.x1) / 2, -50 + 1.8f, (h.z0 + h.z1) / 2};
+                    v.size = {h.x1 - h.x0 + 0.4f, 3.6f, h.z1 - h.z0 + 0.4f};
+                    r.drawFogVolume(v);
+                }
     r.endScene();
     zone = keepZone;
 }

@@ -41,6 +41,8 @@ public:
     void beginScene(const Camera3D& cam, const LightEnv& env, float time);
     void draw(const MeshSet& ms, const Matrix& xf, Color tint = WHITE);
     void drawPart(const MeshPart& p, const Matrix& xf, Color tint = WHITE);
+    // Gas / smoke volume for this frame (between beginScene and endScene); nearest 4 are used.
+    void drawFogVolume(const FogVolume& v);
     void endScene();
     void present();
 
@@ -129,6 +131,7 @@ private:
     float shadowTexel_ = 0, shadowRadius_ = 0, shadowWorldTexel_ = 0, shadowBias_ = 0;
     std::vector<const PointLight*> pts_;
     std::vector<Item> opaque_, transparent_;
+    std::vector<FogVolume> fogVols_;
     RenderStats stats_;
     bool inScene_ = false;
     bool sceneReady_ = false;
