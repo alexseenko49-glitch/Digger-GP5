@@ -84,6 +84,16 @@ bool showcase(MeshBuilder& mb, const std::string& what) {
         at(0, -1.6f, 0, [&] { mb.translate(0, 3.6f, 0.5f); cableTray(mb, 12); });
         at(3, 1, 0, [&] { mb.translate(0, 3.0f, 0); cageLamp(mb, true); });
         at(6, -1.6f, 0, [&] { mb.translate(0, 1.6f, 0); gasMaskOnHook(mb, 1); });
+    } else if (what == "people") {
+        ground(mb, 16, 10, Mat::Sidewalk);
+        PersonStyle a; a.shirt = hex(0x3a5a8a); a.seed = 3;
+        PersonStyle b; b.female = true; b.shirt = hex(0xb04a5a); b.pants = hex(0x2a2a3a); b.seed = 8;
+        PersonStyle c; c.granny = true; c.shirt = hex(0x6a4a3a); c.seed = 5;
+        PersonStyle d; d.cop = true; d.shirt = hex(0x3a4a6a); d.pants = hex(0x2a3448); d.seed = 1;
+        PersonStyle e; e.digger = true; e.shirt = hex(0x4a5a3a); e.pants = hex(0x3a3a2a); e.seed = 2;
+        PersonStyle f; f.sitting = true; f.shirt = hex(0x8a8a4a); f.seed = 11;
+        const PersonStyle* ps[6] = {&a, &b, &c, &d, &e, &f};
+        for (int i = 0; i < 6; i++) at(-3.75f + i * 1.5f, 0, 0, [&] { appendPerson(mb, *ps[i], i == 1 || i == 4 ? 1.0f : 0.0f); });
     } else {
         return false;
     }

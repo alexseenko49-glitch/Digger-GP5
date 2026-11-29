@@ -47,7 +47,9 @@ void carStyled(MeshBuilder& mb, Color paint, int style);
 // Body without wheels (drivable car: wheels drawn separately at x ±1.4, y 0.38, z ±0.88).
 void carBody(MeshBuilder& mb, Color paint);
 void carBodyStyled(MeshBuilder& mb, Color paint, int style);
-void wheel(MeshBuilder& mb);                       // one wheel, axis Z, radius 0.36 (tyre + rim + hub)
+void wheel(MeshBuilder& mb);                       // one wheel, axis Z, radius 0.31 (tyre + rim + hub)
+// Wheel placement for carBody(): centres at (±kCarWheelX, kCarWheelY, ±kCarWheelZ).
+constexpr float kCarWheelX = 1.4f, kCarWheelY = 0.31f, kCarWheelZ = 0.76f;
 void bus(MeshBuilder& mb, Color paint);
 
 // ------------------------------------------------------------------ shelter (shelter_props.cpp)

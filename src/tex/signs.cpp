@@ -68,6 +68,25 @@ static std::vector<float> textMask(const std::string& text, int w, int h, Rectan
     return m;
 }
 
+// multi-line variant: lines split on '\n', stacked in the box (each line fitted separately)
+static std::vector<float> textMaskLines(const std::string& text, int w, int h, Rectangle box, float size, bool bold) {
+    std::vector<std::string> lines;
+    size_t st = 0;
+    for (;;) {
+        size_t p = text.find('\n', st);
+        lines.push_back(text.substr(st, p == std::string::npos ? std::string::npos : p - st));
+        if (p == std::string::npos) break;
+        st = p + 1;
+    }
+    std::vector<float> m((size_t)w * h, 0.0f);
+    float lh = box.height / lines.size();
+    for (size_t k = 0; k < lines.size(); k++) {
+        std::vector<float> l = textMask(lines[k], w, h, {box.x, box.y + lh * k, box.width, lh}, std::min(size, lh * 0.95f), bold);
+        for (size_t i = 0; i < m.size(); i++) m[i] = std::max(m[i], l[i]);
+    }
+    return m;
+}
+
 static std::vector<float> blurMask(const std::vector<float>& m, int w, int h, int r) {
     std::vector<float> t(m.size()), o(m.size());
     for (int y = 0; y < h; y++)
@@ -134,8 +153,8 @@ static Image signImageEx(const std::string& text, Color bgc, Color fgc, int w0, 
             if (!lightbox) {
                 float sh = (x >= ss * 2 && y >= ss * 2) ? shadow[i - ss * 2 - (size_t)ss * 2 * w] : 0;
                 c = mul3(c, 1 - sh * 0.35f);
-                float wear = smooth01(0.62f, 0.7f, fbmG(u * 40, v * 40 * h / (float)w, 0, 3, seed + 3));
-                ta *= 1 - wear * 0.8f;
+                float wear = smooth01(0.7f, 0.78f, fbmG(u * 40, v * 40 * h / (float)w, 0, 3, seed + 3));
+                ta *= 1 - wear * 0.6f;
                 c = mix3(c, fg, ta);
             } else {
                 c = mix3(c, mix3(c, fg, 0.6f), glow[i] * 0.8f);
@@ -157,9 +176,10 @@ static Image signImageEx(const std::string& text, Color bgc, Color fgc, int w0, 
             if (!lightbox) {
                 float dirt = smooth01(0.55f, 0.85f, big) * 0.25f + smooth01(0.25f, 0.0f, v) * 0.1f;
                 c = mix3(c, C3{0.25f, 0.22f, 0.18f}, dirt);
-                float chip = smooth01(0.74f, 0.76f, fbmG(u * 24, v * 24 * h / (float)w, 0, 4, seed + 4));
+                float chip = smooth01(0.8f, 0.82f, fbmG(u * 24, v * 24 * h / (float)w, 0, 4, seed + 4));
                 int e = std::min(std::min(x, w - 1 - x), std::min(y, h - 1 - y));
-                chip = std::max(chip, smooth01(0.6f, 0.65f, fine + (1 - std::min(1.0f, e / (float)(b * 3 + 4))) * 0.4f) * 0.9f);
+                float edgeF = 1 - std::min(1.0f, e / (float)(b * 2 + 4 * ss));
+                chip = std::max(chip, smooth01(0.82f, 0.86f, fine * 0.7f + edgeF * 0.42f) * 0.9f);
                 c = mix3(c, C3{0.32f, 0.2f, 0.13f}, chip);
             } else {
                 float dust = smooth01(0.6f, 0.9f, big) * 0.12f;
@@ -240,8 +260,8 @@ static Image decalImage(Decal kind, uint32_t var) {
             static const unsigned ink[] = {0xa01818, 0x202020, 0x1a3a80, 0xb01010};
             int k = var % 4;
             C3 pc = hexc(paper[k]), ic = hexc(ink[k]);
-            std::vector<float> m1 = textMask(heads[k], W, H, {30, 40, W - 60.0f, 260}, 96, true);
-            std::vector<float> m2 = textMask(subs[k], W, H, {30, 330, W - 60.0f, 120}, 34, false);
+            std::vector<float> m1 = textMaskLines(heads[k], W, H, {30, 40, W - 60.0f, 260}, 110, true);
+            std::vector<float> m2 = textMaskLines(subs[k], W, H, {30, 330, W - 60.0f, 110}, 40, false);
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++) {
                     float u = (float)x / W, v = (float)y / H;
@@ -254,9 +274,9 @@ static Image decalImage(Decal kind, uint32_t var) {
                     c = mix3(c, ic, std::max(m1[at(x, y)], m2[at(x, y)] * 0.9f));
                     if (k == 0 || k == 3) { // red stripe / star motif area
                         if (v > 0.68f && v < 0.92f && fabsf(u - 0.5f) < 0.36f) {
-                            float sx = (u - 0.5f) / 0.36f, sy = (v - 0.8f) / 0.12f;
-                            float ang = atan2f(sy, sx), rr = sqrtf(sx * sx + sy * sy);
-                            float star = rr < 0.55f + 0.35f * cosf(ang * 5) ? 1.f : 0.f;
+                            float R = 0.12f * H, sx = (u - 0.5f) * W / R, sy = (v - 0.8f) * H / R;
+                            float ang = atan2f(sx, -sy), rr = sqrtf(sx * sx + sy * sy);
+                            float star = rr < 0.38f + 0.55f * powf(fabsf(cosf(ang * 2.5f)), 6.0f) ? 1.f : 0.f;
                             c = mix3(c, ic, star * 0.9f);
                         }
                     } else if (v > 0.66f && v < 0.94f) {
@@ -283,10 +303,10 @@ static Image decalImage(Decal kind, uint32_t var) {
                     // leak: narrow at the top, spreading downwards; soot: plume spreading upwards
                     float vv = leak ? v : 1 - v;
                     float wdt = 0.15f + vv * 0.6f;
-                    float shape = smooth01(wdt, wdt * 0.4f, fabsf(sx) + (n1 - 0.5f) * 0.5f) * smooth01(1.0f, 0.75f, vv) * smooth01(0.0f, 0.08f, vv);
+                    float shape = smooth01(wdt, wdt * 0.4f, fabsf(sx) + (n1 - 0.5f) * 0.5f) * smooth01(1.0f, 0.45f, vv) * smooth01(0.0f, 0.08f, vv);
                     float streak = leak ? fbmG(u * 40, v * 2, 0, 2, var + 12) : 0.5f;
                     float alpha = shape * (0.45f + 0.35f * streak);
-                    float tide = leak ? smooth01(0.08f, 0.0f, fabsf(shape - 0.25f)) * 0.3f : 0;
+                    float tide = leak ? smooth01(0.08f, 0.0f, fabsf(shape - 0.25f)) * 0.12f : 0;
                     a[at(x, y)] = clamp01(alpha + tide);
                     col[at(x, y)] = leak ? mix3(hexc(0x6a5032), hexc(0x3a2a1c), tide * 2 + n1 * 0.3f) : mul3(hexc(0x1a1816), 0.8f + n1 * 0.4f);
                 }
@@ -354,6 +374,7 @@ gfx::MatId crateLabelMaterial(const std::string& title, uint32_t seed) {
     gfx::MaterialDesc d;
     d.albedo = upload(img, false);
     d.specular = 0.04f;
+    d.roughness = 0.75f;
     gfx::MatId id = gfx::addMaterial(d);
     g_signCache[key] = id;
     return id;
@@ -417,6 +438,7 @@ gfx::MatId fvuPanelMaterial() {
     gfx::MaterialDesc d;
     d.albedo = upload(img, false);
     d.specular = 0.15f;
+    d.roughness = 0.55f;
     gfx::MatId id = gfx::addMaterial(d);
     g_signCache["#fvu"] = id;
     return id;
@@ -440,6 +462,7 @@ gfx::MatId generatorPanelMaterial() {
     gfx::MaterialDesc d;
     d.albedo = upload(img, false);
     d.specular = 0.15f;
+    d.roughness = 0.55f;
     gfx::MatId id = gfx::addMaterial(d);
     g_signCache["#gen"] = id;
     return id;
@@ -460,6 +483,7 @@ gfx::MatId blackboardMaterial(uint32_t seed) {
     gfx::MaterialDesc d;
     d.albedo = upload(img, false);
     d.specular = 0.02f;
+    d.roughness = 0.9f;
     gfx::MatId id = gfx::addMaterial(d);
     g_signCache[key] = id;
     return id;

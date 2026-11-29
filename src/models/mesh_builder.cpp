@@ -10,6 +10,7 @@ namespace models {
 
 static constexpr float PI_F = 3.14159265f;
 bool MeshBuilder::generateTangents = true;
+float MeshBuilder::chunkSize = 40.0f;
 
 MeshBuilder::MeshBuilder() : cur_(MatrixIdentity()), nrm_(MatrixIdentity()) {
     bounds_ = {{0, 0, 0}, {0, 0, 0}};
@@ -646,17 +647,34 @@ gfx::MeshSet MeshBuilder::build() {
     gfx::MeshSet ms;
     ms.bounds = bounds_;
     const size_t kMaxV = 65535;
+    // Big meshes (zones) are split into spatial chunks so the renderer can frustum/shadow-cull
+    // each one (MeshPart::bounds); objects smaller than the threshold stay in one part per material.
+    float ext = std::max(bounds_.max.x - bounds_.min.x, bounds_.max.z - bounds_.min.z);
+    float cell = chunkSize > 0 && ext > chunkSize * 1.5f ? chunkSize : 0;
     for (auto& [mid, b] : buckets_) {
         size_t vc = b.pos.size() / 3;
         vc -= vc % 3;
         if (!vc) continue;
-        size_t tri = 0, triCount = vc / 3;
-        while (tri < triCount) {
+        size_t triCount = vc / 3;
+        std::map<std::pair<int, int>, std::vector<unsigned>> groups;
+        for (size_t t = 0; t < triCount; t++) {
+            std::pair<int, int> key{0, 0};
+            if (cell > 0) {
+                const float* P = &b.pos[t * 9];
+                float cx = (P[0] + P[3] + P[6]) / 3, cz = (P[2] + P[5] + P[8]) / 3;
+                key = {(int)floorf(cx / cell), (int)floorf(cz / cell)};
+            }
+            groups[key].push_back((unsigned)t);
+        }
+        for (auto& [gk, tris] : groups) {
+        size_t ti = 0;
+        while (ti < tris.size()) {
             std::unordered_map<VKey, unsigned short, VKeyHash> map;
-            map.reserve(std::min<size_t>(kMaxV, (triCount - tri) * 3));
+            map.reserve(std::min<size_t>(kMaxV, (tris.size() - ti) * 3));
             std::vector<VKey> verts;
             std::vector<unsigned short> idx;
-            for (; tri < triCount; tri++) {
+            for (; ti < tris.size(); ti++) {
+                size_t tri = tris[ti];
                 if (verts.size() + 3 > kMaxV) break;
                 for (int q = 0; q < 3; q++) {
                     size_t v = tri * 3 + q;
@@ -726,7 +744,17 @@ gfx::MeshSet MeshBuilder::build() {
             RL_FREE(m.texcoords); m.texcoords = nullptr;
             RL_FREE(m.colors); m.colors = nullptr;
             if (m.tangents) { RL_FREE(m.tangents); m.tangents = nullptr; }
-            ms.parts.push_back({m, mid});
+            gfx::MeshPart part{m, mid};
+            if (cell > 0) {
+                BoundingBox bb = {{verts[0].p[0], verts[0].p[1], verts[0].p[2]}, {verts[0].p[0], verts[0].p[1], verts[0].p[2]}};
+                for (auto& v : verts) {
+                    bb.min = Vector3Min(bb.min, {v.p[0], v.p[1], v.p[2]});
+                    bb.max = Vector3Max(bb.max, {v.p[0], v.p[1], v.p[2]});
+                }
+                part.bounds = bb;
+            }
+            ms.parts.push_back(part);
+        }
         }
     }
     clear();

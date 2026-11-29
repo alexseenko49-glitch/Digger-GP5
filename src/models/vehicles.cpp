@@ -31,7 +31,7 @@ CarSpec spec(int style) {
     switch (style) {
         default:
         case 0:   // boxy sedan
-            s = {4.15f, 2.8f, 0.83f, 0.3f, 0.24f, 0.78f, 0.78f, 0.9f, -1.3f, 0.86f, {}, 0.16f, 0.05f, false, true, false, false, 0.74f};
+            s = {4.15f, 2.8f, 0.85f, 0.31f, 0.24f, 0.78f, 0.78f, 0.9f, -1.3f, 0.86f, {}, 0.16f, 0.05f, false, true, false, false, 0.76f};
             s.house = {{-1.36f, 0.9f}, {0.8f, 0.9f}, {0.18f, 1.38f}, {-0.95f, 1.39f}};
             break;
         case 1:   // large sedan (longer hood, rounder)
@@ -319,11 +319,8 @@ void bodyImpl(MeshBuilder& mb, Color paint, int style, bool emissiveLights) {
 void carBodyStyled(MeshBuilder& mb, Color paint, int style) { bodyImpl(mb, paint, style, false); }
 
 void carBody(MeshBuilder& mb, Color paint) {
-    // drivable car: style 0 with glowing lamps; wheels are drawn by the game at x ±1.4, z ±0.88
-    // — the body is widened slightly so the tyres sit under the arches
-    mb.push(); mb.scale(1, 1, 1.08f);
+    // drivable car: style 0 with glowing lamps; the game draws wheel() at kCarWheelX/Y/Z
     bodyImpl(mb, paint, 0, true);
-    mb.pop();
 }
 
 // q = 1: full quality (drivable car), q = 0: parked cars (fewer segments, outer face only)

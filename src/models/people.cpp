@@ -214,7 +214,7 @@ void torsoMesh(MeshBuilder& mb, const Look& L, const PersonStyle& st, float y0) 
                                              ellipse(sh + 0.07f, 0.06f, 0.055f)};
     mb.loft(tor, top, true, 55, false, true);
     // shoulder caps
-    for (float s : {-1.0f, 1.0f}) mb.sphere({s * kShoulderX * b, sh - 0.01f, 0}, 0.065f * b, top, 4, 8);
+    for (float s : {-1.0f, 1.0f}) mb.sphere({s * (kShoulderX - 0.015f) * b, sh - 0.02f, 0}, 0.055f * b, top, 4, 8);
     if (L.jacket) {   // open jacket front edges + collar + pockets
         Color jc = shade(top, 0.8f);
         for (float s : {-1.0f, 1.0f}) {

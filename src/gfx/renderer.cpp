@@ -405,9 +405,18 @@ void Renderer::draw(const MeshSet& ms, const Matrix& xf, Color tint) {
     } else {
         c = Vector3Transform({0, 0, 0}, xf);
     }
+    float sx = Vector3Length({xf.m0, xf.m1, xf.m2}), sy = Vector3Length({xf.m4, xf.m5, xf.m6}), sz = Vector3Length({xf.m8, xf.m9, xf.m10});
+    float smax = std::max(sx, std::max(sy, sz));
     for (auto& p : ms.parts) {
         const MaterialDesc& md = material(p.mat);
-        Item it{&p, xf, tint, c, r, Vector3DistanceSqr(c, cam_.position)};
+        Vector3 pc = c;
+        float pr = r;
+        Vector3 pe = Vector3Subtract(p.bounds.max, p.bounds.min);
+        if (pe.x > 0 || pe.y > 0 || pe.z > 0) {   // per-part chunk bounds
+            pc = Vector3Transform(Vector3Scale(Vector3Add(p.bounds.min, p.bounds.max), 0.5f), xf);
+            pr = Vector3Length(pe) * 0.5f * smax + 0.05f;
+        }
+        Item it{&p, xf, tint, pc, pr, Vector3DistanceSqr(pc, cam_.position)};
         if (md.transparent || tint.a < 255) transparent_.push_back(it);
         else opaque_.push_back(it);
     }

@@ -12,16 +12,8 @@ namespace game {
 void Game::drawPerson(const models::PersonModel& pm, Vector3 pos, float ry, float phase, float armWave) {
     auto& r = gfx::renderer();
     Matrix base = MatrixMultiply(MatrixRotateY(ry), MatrixTranslate(pos.x, pos.y, pos.z));
-    float a = std::sin(phase) * 0.7f;
-    r.draw(pm.body, base);
-    if (pm.hasLegs) {
-        r.draw(pm.legL, MatrixMultiply(MatrixMultiply(MatrixRotateX(a), MatrixTranslate(pm.hipL.x, pm.hipL.y, pm.hipL.z)), base));
-        r.draw(pm.legR, MatrixMultiply(MatrixMultiply(MatrixRotateX(-a), MatrixTranslate(pm.hipR.x, pm.hipR.y, pm.hipR.z)), base));
-        Matrix armL = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-0.08f), MatrixRotateX(-a * 0.8f)), MatrixTranslate(pm.shoulderL.x, pm.shoulderL.y, pm.shoulderL.z));
-        Matrix armR = MatrixMultiply(MatrixMultiply(MatrixRotateZ(0.08f + armWave), MatrixRotateX(a * 0.8f)), MatrixTranslate(pm.shoulderR.x, pm.shoulderR.y, pm.shoulderR.z));
-        r.draw(pm.armL, MatrixMultiply(armL, base));
-        r.draw(pm.armR, MatrixMultiply(armR, base));
-    }
+    // posed by the models module (walk cycle with knees/elbows, arm wave)
+    models::animatePerson(pm, base, phase, armWave, [&r](const gfx::MeshSet& ms, const Matrix& m) { r.draw(ms, m); });
 }
 
 void Game::drawHand() {
@@ -82,8 +74,8 @@ void Game::drawWorld() {
             Matrix base = MatrixMultiply(MatrixRotateY(car.ry), MatrixTranslate(car.pos.x, car.pos.y, car.pos.z));
             r.draw(*car.body, base);
             for (int i = 0; i < 4; i++) {
-                float x = i < 2 ? 1.4f : -1.4f, zz = (i % 2) ? -0.88f : 0.88f;
-                Matrix w = MatrixMultiply(MatrixRotateZ(car.wheelRot), MatrixMultiply(i < 2 ? MatrixRotateY(car.steer) : MatrixIdentity(), MatrixTranslate(x, 0.38f, zz)));
+                float x = i < 2 ? 1.4f : -1.4f, zz = (i % 2) ? -models::kCarWheelZ : models::kCarWheelZ;
+                Matrix w = MatrixMultiply(MatrixRotateZ(car.wheelRot), MatrixMultiply(i < 2 ? MatrixRotateY(car.steer) : MatrixIdentity(), MatrixTranslate(x, models::kCarWheelY, zz)));
                 r.draw(*car.wheel, MatrixMultiply(w, base));
             }
         }

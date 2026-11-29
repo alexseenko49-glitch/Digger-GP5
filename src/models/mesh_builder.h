@@ -117,6 +117,9 @@ public:
 
     // Tangent generation in build() (default on; ~16 bytes/vertex extra on the GPU).
     static bool generateTangents;
+    // Spatial chunking in build(): meshes wider than 1.5 x chunkSize (XZ) are split into
+    // chunkSize grid cells, each part getting MeshPart::bounds for culling. 0 disables.
+    static float chunkSize;
 
     // Ear-clipping triangulation of a simple polygon; returns index triples. Public for tools.
     static std::vector<int> triangulate(const std::vector<Vector2>& poly);
