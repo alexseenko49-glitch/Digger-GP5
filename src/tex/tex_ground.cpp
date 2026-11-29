@@ -57,9 +57,9 @@ void genAsphalt(Surface& s, uint32_t seed) {
             if (e < 0.004f) {
                 float in = smooth01(0.002f, -0.002f, e);
                 float rim = smooth01(0.006f, 0.0f, fabsf(e)) ;
-                C3 pc = mix3(mul3(hexc(0x232325), 0.95f + p.tone + (fine - 0.5f) * 0.2f), stoneC, stone * 0.15f);
+                C3 pc = mix3(mul3(hexc(0x343436), 0.95f + p.tone + (fine - 0.5f) * 0.2f), stoneC, stone * 0.3f);
                 col = mix3(col, pc, in);
-                col = mix3(col, hexc(0x141415), rim * 0.8f);
+                col = mix3(col, hexc(0x1c1c1d), rim * 0.5f);
                 hgt = lerpf(hgt, 0.52f + stone * 0.05f, in) + rim * 0.05f;
                 rough = lerpf(rough, 0.8f, in);
                 rough = lerpf(rough, 0.45f, rim);
@@ -166,12 +166,12 @@ void genGrass(Surface& s, uint32_t seed) {
         Voronoi cl = nV(u, v, 60, seed + 4);
         float ch = hash2((int)(cl.id & 0xffff), 1, seed);
         float clump = smooth01(0.7f, 0.1f, cl.f1);
-        C3 soil = mul3(hexc(0x4a3b2a), 0.85f + (fine - 0.5f) * 0.4f);
-        C3 g1 = hexc(0x4c6a2c), g2 = hexc(0x6e8a3a), g3 = hexc(0x3a5226);
+        C3 soil = mul3(hexc(0x4f4232), 0.85f + (fine - 0.5f) * 0.4f);
+        C3 g1 = hexc(0x41592a), g2 = hexc(0x5a7032), g3 = hexc(0x33472a);
         C3 gc = ch < 0.33f ? g1 : ch < 0.66f ? g2 : g3;
         float dr = smooth01(0.55f, 0.8f, dry.at(u, v));
         gc = mix3(gc, hexc(0x9a8a4e), dr * 0.7f);
-        float b = smooth01(0.62f, 0.75f, bare.at(u, v));
+        float b = smooth01(0.68f, 0.8f, bare.at(u, v)) * 0.8f;
         float cover = clump * (1 - b * 0.9f);
         C3 col = mix3(soil, mul3(gc, 0.75f), cover);
         s.setAlbedo(i, col.r, col.g, col.b);
@@ -191,7 +191,7 @@ void genGrass(Surface& s, uint32_t seed) {
         float len = r.range(3.0f, 9.0f) * n / 512.0f;
         float ch = r.f();
         float dr = smooth01(0.55f, 0.8f, dry.at(x / n, y / n));
-        C3 c = ch < 0.4f ? hexc(0x5d7f32) : ch < 0.75f ? hexc(0x7a9a42) : hexc(0x46642a);
+        C3 c = ch < 0.4f ? hexc(0x4e6a30) : ch < 0.75f ? hexc(0x63793c) : hexc(0x3e5528);
         c = mix3(c, hexc(0xb0a060), dr * r.f() * 0.8f);
         float cx = cosf(ang), cy = sinf(ang);
         int steps = std::max(2, (int)len);
@@ -416,7 +416,7 @@ void genRoadPaint(Surface& s, uint32_t seed) {
         float stone = smooth01(0.42f, 0.25f, st.f1);
         float fine = nG(u, v, 128, seed + 3, 2);
         float wr = wear.at(u, v) + (fine - 0.5f) * 0.25f + stone * 0.1f;
-        float paint = smooth01(0.68f, 0.62f, wr);
+        float paint = smooth01(0.80f, 0.74f, wr);
         C3 asph = mix3(hexc(0x303032), hexc(0x77746f), stone * 0.7f);
         C3 pc = mul3(hexc(0xe8e6de), 0.92f + (fine - 0.5f) * 0.1f);
         C3 c = mix3(asph, pc, paint);

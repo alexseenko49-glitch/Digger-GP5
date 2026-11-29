@@ -39,7 +39,7 @@ bool Game::init(const core::AppOptions& o) {
     if (!o.lang.empty()) language = o.lang;
     core::i18n::setLang(language == "uk" ? core::i18n::Lang::UK : language == "en" ? core::i18n::Lang::EN : core::i18n::Lang::RU);
     gfx::materialsInit();
-    tex::buildLibrary();
+    tex::buildLibrary(quality);
     if (!gfx::renderer().init()) return false;
     hud = std::make_unique<ui::Hud>();
     panel = std::make_unique<ui::PanelUI>();

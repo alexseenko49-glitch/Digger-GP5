@@ -1,6 +1,7 @@
 #include "tex/pbr.h"
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <thread>
 
 namespace tex {
@@ -10,6 +11,7 @@ static thread_local bool t_inWorker = false;
 int threadCount() {
     static int n = [] {
         unsigned h = std::thread::hardware_concurrency();
+        if (const char* e = getenv("DIGGER_TEX_THREADS")) h = (unsigned)atoi(e);   // testing
         return (int)std::clamp(h ? h : 2u, 1u, 8u);
     }();
     return n;

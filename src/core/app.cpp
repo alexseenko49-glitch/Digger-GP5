@@ -28,6 +28,7 @@ AppOptions parseArgs(int argc, char** argv) {
         else if (a == "--seed") o.seed = (unsigned)strtoul(next("0").c_str(), nullptr, 10);
         else if (a == "--save-dir") o.saveDir = next(".");
         else if (a == "--lang") o.lang = next("ru");
+        else if (a == "--dump-textures") setenv("DIGGER_DUMP_TEXTURES", next(".").c_str(), 1);   // tex: write every generated map as PNG
         else if (a == "--help" || a == "-h") {
             printf("digger [--screenshot out.png --scene menu|city|shelter|apartment|shop|stairwell|inventory|craft\n"
                    "        --time day|night|dusk --frames N] [--autotest] [--touch] [--seed N]\n"

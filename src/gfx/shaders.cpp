@@ -191,6 +191,7 @@ float spotShadow(vec3 p, vec3 Ng) {
 }
 float fogFactor(float dist, vec3 p) {
     float d = dist * uFog.x;
+    if (uFog.y > 0.0) d *= exp(-0.012 * max(0.0, uCamPos.y - uFog.w - 2.0));   // thinner haze for elevated views
     float f = 1.0 - exp(-d * d);
     if (uFog.y > 0.0) {
         float k = uFog.z;

@@ -204,9 +204,9 @@ void genPaintedMetal(Surface& s, uint32_t seed) {
         float cm = chipF.at(u, v);
         cm += (nG(u, v, 64, seed + 9, 2) - 0.5f) * 0.06f;   // ragged chip edges
         cm -= (1.0f - smooth01(0.45f, 0.7f, region.at(u, v))) * 0.2f;   // chips cluster in worn regions
-        float primer = smooth01(0.70f, 0.705f, cm);
-        float rust = smooth01(0.75f, 0.76f, cm + (fine - 0.5f) * 0.05f);
-        float rim = smooth01(0.012f, 0.0f, fabsf(cm - 0.7f));
+        float primer = smooth01(0.76f, 0.765f, cm);
+        float rust = smooth01(0.80f, 0.81f, cm + (fine - 0.5f) * 0.05f);
+        float rim = smooth01(0.01f, 0.0f, fabsf(cm - 0.76f));
         C3 rustC = mix3(hexc(0x4e2c1a), hexc(0x7a4424), nG(u, v, 40, seed + 6, 2));
         col = mix3(col, hexc(0x8a5040), primer);       // red-oxide primer
         col = mix3(col, rustC, rust);
@@ -224,15 +224,15 @@ void genPaintedMetal(Surface& s, uint32_t seed) {
         hgt -= scratch * 0.05f;
         // grime (darker near the bottom of the tile)
         float g = smooth01(0.5f, 1.0f, grime.at(u, v));
-        col = mul3(col, 1 - g * 0.25f);
+        col = mul3(col, 1 - g * 0.15f);
         rough = lerpf(rough, 0.7f, g * 0.5f);
         s.setAlbedo(i, col.r, col.g, col.b);
         s.h[i] = hgt;
         s.rough[i] = rough;
         s.metal[i] = metal;
     });
-    streaks(s, r, 18, 0.45f, 0.35f, hexc(0x5a2e16), 0.15f);
-    streaks(s, r, 10, 0.3f, 0.2f, hexc(0x2a2620), 0.1f);
+    streaks(s, r, 10, 0.4f, 0.22f, hexc(0x5a2e16), 0.15f, 0.3f, 0.9f);
+    streaks(s, r, 8, 0.3f, 0.12f, hexc(0x2a2620), 0.1f);
 }
 
 // ---------------------------------------------------------------------------- crate wood
@@ -444,9 +444,9 @@ void genWallpaper(Surface& s, uint32_t seed) {
         float seam = smooth01(0.006f, 0.0f, std::min(fu, 1 - fu));
         c = mul3(c, 1 - seam * 0.2f);
         float dm = damp.at(u, v);
-        float stain = smooth01(0.62f, 0.72f, dm);
+        float stain = smooth01(0.72f, 0.8f, dm);
         c = mix3(c, mul3(c, hexc(0xd0b888).r), stain * 0.5f);
-        c = mix3(c, hexc(0x9a8458), smooth01(0.03f, 0.0f, fabsf(dm - 0.66f)) * 0.3f);
+        c = mix3(c, hexc(0x9a8458), smooth01(0.02f, 0.0f, fabsf(dm - 0.74f)) * 0.25f);
         s.setAlbedo(i, c.r, c.g, c.b);
         s.h[i] = 0.5f + pm * 0.06f + (paper - 0.5f) * 0.05f + seam * 0.1f;
         s.rough[i] = 0.85f;

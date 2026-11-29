@@ -120,6 +120,8 @@ bool Renderer::init() {
     forceLdr_ = l && *l == '1';
     const char* t = getenv("DIGGER_GFX_TIMING");
     timing_ = t && *t == '1';
+    const char* rn = getenv("DIGGER_GFX_RAIN");
+    if (rn && *rn) forceRain_ = (float)atof(rn);
     const char* dbg = getenv("DIGGER_GFX_DEBUG");
     if (dbg && *dbg) debugView_ = atoi(dbg);
     hdrInit(forceLdr_);
@@ -197,6 +199,7 @@ void Renderer::beginScene(const Camera3D& cam, const LightEnv& env, float time) 
     }
     cam_ = cam;
     env_ = env;
+    if (forceRain_ >= 0 && env_.drawSky) env_.rain = forceRain_;
     time_ = time;
     stats_ = {};
     opaque_.clear();
@@ -234,6 +237,14 @@ void Renderer::prepareFrame() {
     lin_.fogColor = lin3(env_.fogColor);
     lin_.skyTop = lin3(env_.skyTop);
     lin_.skyHorizon = lin3(env_.skyHorizon);
+    if (env_.drawSky && env_.rain > 0.01f) {   // overcast: weaker direct sun, greyer sky, more diffuse light
+        float r = sat01(env_.rain);
+        lin_.sunColor = Vector3Scale(lin_.sunColor, 1 - 0.72f * r);
+        lin_.skyAmbient = Vector3Scale(lin_.skyAmbient, 1 + 0.2f * r);
+        auto grey = [&](Vector3 c, float k) { float l = (c.x + c.y + c.z) / 3; return Vector3Lerp(c, {l, l, l * 1.04f}, k); };
+        lin_.skyTop = Vector3Scale(grey(lin_.skyTop, 0.7f * r), 1 - 0.3f * r);
+        lin_.skyHorizon = grey(lin_.skyHorizon, 0.6f * r);
+    }
     if (zoneGrade_ == gfx::Grade::Shelter) {
         // stalker-like murky green haze instead of pure black
         lin_.fogColor = {0.006f, 0.009f, 0.006f};
@@ -653,10 +664,10 @@ void Renderer::volumetricPass() {
     switch (zoneGrade_) {
         case gfx::Grade::Outdoor:
             dPts = (0.012f + env_.rain * 0.02f) * sat01(env_.night * 1.5f - 0.3f);
-            dSpot = 0.012f + env_.rain * 0.02f;
+            dSpot = 0.003f + env_.rain * 0.006f;
             break;
-        case gfx::Grade::Interior: dPts = 0.004f; dSpot = 0.01f; break;
-        default: dPts = 0.025f; dSpot = 0.03f; break;
+        case gfx::Grade::Interior: dPts = 0.004f; dSpot = 0.002f; break;
+        default: dPts = 0.025f; dSpot = 0.0035f; break;
     }
     rtBind(volRT_);
     passBegin(vol_.id);

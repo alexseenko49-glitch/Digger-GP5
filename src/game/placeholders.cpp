@@ -77,9 +77,9 @@ const gfx::MeshSet& gasCloudMesh(float w, float h, float d) {
     return models::cached(key, [w, h, d](MeshBuilder& mb) {
         mb.mat(gasMaterial());
         // three stacked layers: dense near the floor, thin under the ceiling
-        mb.box({0, h * 0.2f, 0}, {w, h * 0.4f, d}, Color{110, 200, 60, 70});
-        mb.box({0, h * 0.55f, 0}, {w * 0.98f, h * 0.3f, d * 0.98f}, Color{120, 190, 70, 45});
-        mb.box({0, h * 0.85f, 0}, {w * 0.96f, h * 0.3f, d * 0.96f}, Color{130, 180, 80, 25});
+        mb.box({0, h * 0.2f, 0}, {w, h * 0.4f, d}, Color{44, 82, 24, 46});
+        mb.box({0, h * 0.55f, 0}, {w * 0.98f, h * 0.3f, d * 0.98f}, Color{48, 78, 28, 30});
+        mb.box({0, h * 0.85f, 0}, {w * 0.96f, h * 0.3f, d * 0.96f}, Color{52, 74, 32, 18});
     });
 }
 

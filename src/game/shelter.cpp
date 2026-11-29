@@ -262,7 +262,10 @@ void Game::generateShelters(unsigned) {
                 // ---------- underground
                 ZoneBuilder B(world, SH.zone);
                 ShelterGen G{*this, B, Z, SH};
-                B.roomShell((x0 + x1) / 2, (zN + zS) / 2, UY, x1 - x0, zS - zN, 4, 0x555050, 0x3a3a3a, M(Mat::Concrete), M(Mat::Concrete));
+                // textures agent glue: dedicated shelter wall (oil paint + whitewash) / floor (puddles) materials
+                const gfx::MatId wallMat = tex::mat((i % 2) ? tex::Surf::ShelterWallBlue : tex::Surf::ShelterWall);
+                const gfx::MatId floorMat = tex::mat(tex::Surf::ShelterFloor);
+                B.roomShell((x0 + x1) / 2, (zN + zS) / 2, UY, x1 - x0, zS - zN, 4, 0xb4b4b0, 0x9a9a96, wallMat, floorMat);
                 // ladder + exit sign
                 B.mb.push();
                 B.mb.translate(sx, UY, sz + 4.2f);
@@ -283,7 +286,7 @@ void Game::generateShelters(unsigned) {
                 }
                 const unsigned T0 = 0x555050;
                 auto Wl = [&](float xa, float xb, float za, float zb) {
-                    B.wl(B.bx(std::max(xb - xa, 0.4f), 4, std::max(zb - za, 0.4f), T0, (xa + xb) / 2, UY + 2, (za + zb) / 2, M(Mat::Concrete)));
+                    B.wl(B.bx(std::max(xb - xa, 0.4f), 4, std::max(zb - za, 0.4f), 0xb4b4b0, (xa + xb) / 2, UY + 2, (za + zb) / 2, wallMat));
                 };
                 std::vector<Room> rooms;
                 for (char sd : {'N', 'S'}) {

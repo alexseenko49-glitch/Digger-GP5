@@ -441,7 +441,7 @@ void Game::buildExtras() {
                 if (story.notes < 5) return msg("Гермодверь заперта. На кодовом замке выцарапано: «Т.» Код где-то в записках деда…", 5);
                 busy = true;
                 keypad->hint = "Код из записок деда: " + vaultCode();
-                keypad->open("Гермодверь «Объект-17»", [this](const std::string& code) { tryVault(code); return story.vaultOpen; });
+                keypad->open("«Объект-17»", [this](const std::string& code) { tryVault(code); return story.vaultOpen; });
             });
         }
     }

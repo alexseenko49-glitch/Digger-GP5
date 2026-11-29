@@ -110,6 +110,7 @@ private:
     int quality_ = 1;
     int qualityOverride_ = -1;
     bool timing_ = false;
+    float forceRain_ = -1;   // DIGGER_GFX_RAIN=0..1 (testing)
     int debugView_ = 0;   // DIGGER_GFX_DEBUG: 1 shadow, 2 normals, 3 rough/metal/ao, 4 env specular
     double timeAcc_ = 0;
     int timeFrames_ = 0;

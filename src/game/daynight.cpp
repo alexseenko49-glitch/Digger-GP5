@@ -91,6 +91,25 @@ gfx::LightEnv Game::buildLightEnv() const {
         e.flashlight.innerCos = std::cos(0.22f);
         e.flashlight.outerCos = std::cos(0.55f);
     }
+    // car headlights at night (gfx: extra spots + lens flares)
+    if (kind == ZoneKind::Out && car.body && e.night > 0.4f && car.driving) {
+        Vector3 fwd = {std::cos(car.ry), -0.08f, -std::sin(car.ry)};
+        Vector3 side = {std::sin(car.ry), 0, std::cos(car.ry)};
+        for (float k : {-0.62f, 0.62f}) {
+            gfx::SpotLight h;
+            h.on = true;
+            h.pos = Vector3Add(car.pos, Vector3Add(Vector3Scale({fwd.x, 0, fwd.z}, 2.15f), Vector3Add(Vector3Scale(side, k), {0, 0.72f, 0})));
+            h.dir = fwd;
+            h.color = {1.0f, 0.95f, 0.82f};
+            h.intensity = 3.0f;
+            h.range = 30;
+            h.innerCos = std::cos(0.18f);
+            h.outerCos = std::cos(0.42f);
+            h.shadow = false;
+            h.flare = true;
+            e.spots.push_back(h);
+        }
+    }
     return e;
 }
 

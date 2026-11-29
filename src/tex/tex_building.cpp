@@ -107,7 +107,7 @@ static void genBrickCommon(Surface& s, uint32_t seed, bool silicate) {
         float hgt = lerpf(hMort, hFace * (0.85f + 0.15f * edgeRound), face);
         // weathering: soot/grime and efflorescence (salt bloom)
         float gm = grime.at(u, v);
-        float soot = smooth01(0.45f, 0.8f, gm) * (silicate ? 0.45f : 0.35f);
+        float soot = smooth01(0.5f, 0.85f, gm) * (silicate ? 0.25f : 0.3f);
         col = mul3(col, 1.0f - soot);
         float ef = smooth01(0.62f, 0.85f, efflo.at(u, v)) * (0.4f + 0.6f * (1 - face));
         if (!silicate) col = mix3(col, hexc(0xd8d2c4), ef * 0.55f);
@@ -201,17 +201,17 @@ void genPlaster(Surface& s, uint32_t seed) {
         float rough = 0.9f;
         // damp stain: yellow-brown with a darker tide line at the edge
         float dm = damp.at(u, v);
-        float stain = smooth01(0.74f, 0.82f, dm);
-        float tide = smooth01(0.025f, 0.0f, fabsf(dm - 0.75f)) * 0.6f;
-        col = mix3(col, mul3(hexc(0xc9b88e), k), stain * 0.55f);
-        col = mix3(col, hexc(0x8c7550), tide * 0.35f);
+        float stain = smooth01(0.76f, 0.86f, dm);
+        float tide = smooth01(0.02f, 0.0f, fabsf(dm - 0.78f)) * 0.5f;
+        col = mix3(col, mul3(hexc(0xd4c7a4), k), stain * 0.35f);
+        col = mix3(col, hexc(0xa08a64), tide * 0.2f);
         // mould spots inside the wettest areas
         float mold = smooth01(0.86f, 0.95f, dm) * smooth01(0.5f, 0.7f, nG(u, v, 60, seed + 5, 3));
         col = mix3(col, hexc(0x3a3d30), mold * 0.6f);
         // peeling: top coat gone -> grey cement render; raised flaking rim
         float pm = peel.at(u, v);
-        float hole = smooth01(0.80f, 0.81f, pm);
-        float rim = smooth01(0.02f, 0.0f, fabsf(pm - 0.805f));
+        float hole = smooth01(0.90f, 0.905f, pm) * 0.8f;   // rare, small chipped spots only
+        float rim = smooth01(0.01f, 0.0f, fabsf(pm - 0.902f)) * 0.3f;
         C3 render = mul3(hexc(0x9c968a), 0.9f + (fine - 0.5f) * 0.3f);
         col = mix3(col, render, hole);
         col = mul3(col, 1 - rim * 0.25f);
@@ -222,8 +222,8 @@ void genPlaster(Surface& s, uint32_t seed) {
         s.rough[i] = rough;
     });
     std::vector<float> cr((size_t)n * n, 0.0f);
-    for (int c = 0; c < 6; c++) crackLine(cr, n, r, r.f() * n, r.f() * n, r.f() * 6.28f, (int)(n * r.range(0.1f, 0.3f)), 0.4f * n / 512.0f, 1.2f, 0.5f, 2);
-    applyCracks(s, cr, 0.25f, 0.4f, {0.55f, 0.52f, 0.48f});
+    for (int c = 0; c < 3; c++) crackLine(cr, n, r, r.f() * n, r.f() * n, r.f() * 6.28f, (int)(n * r.range(0.08f, 0.2f)), 0.2f * n / 512.0f, 1.0f, 0.4f, 1);
+    applyCracks(s, cr, 0.1f, 0.12f, {0.7f, 0.68f, 0.65f});
 }
 
 // ---------------------------------------------------------------------------- panel facade
@@ -362,7 +362,7 @@ void genRoof(Surface& s, uint32_t seed) {
         float blister = ((bl.id & 7) == 0) ? smooth01(0.3f, 0.0f, bl.f1) : 0;
         hgt += blister * 0.3f;
         // fresh patches (black, smooth, glossy)
-        float pm = smooth01(0.73f, 0.75f, patch.at(u, v));
+        float pm = smooth01(0.76f, 0.78f, patch.at(u, v));
         col = mix3(col, hexc(0x1e1d1c), pm * 0.85f);
         rough = lerpf(rough, 0.5f, pm);
         hgt += pm * 0.1f;
@@ -420,9 +420,9 @@ void genShelterWallImpl(Surface& s, uint32_t seed, unsigned paintHex) {
             float bub = ((bb.id & 15) == 0) ? smooth01(0.35f, 0.0f, bb.f1) : 0;
             hgt += bub * 0.25f;
             // older paint layer (whitewash below) in chips; concrete in the worst spots
-            float chip = smooth01(0.70f, 0.71f, pm);
-            float deep = smooth01(0.79f, 0.80f, pm);
-            float rim = smooth01(0.015f, 0.0f, fabsf(pm - 0.705f));
+            float chip = smooth01(0.77f, 0.775f, pm);
+            float deep = smooth01(0.85f, 0.86f, pm);
+            float rim = smooth01(0.012f, 0.0f, fabsf(pm - 0.772f));
             col = mix3(col, hexc(0xc9c6b8), chip);
             col = mix3(col, conc, deep);
             col = mul3(col, 1 - rim * 0.35f);
@@ -445,8 +445,8 @@ void genShelterWallImpl(Surface& s, uint32_t seed, unsigned paintHex) {
             col = mix3(mix3(conc, ww, 0.6f), ww, thin);
             hgt = 0.55f + (fine - 0.5f) * 0.15f + (mid - 0.5f) * 0.15f;
             rough = 0.96f;
-            float flake = smooth01(0.76f, 0.77f, pm);
-            float rim = smooth01(0.015f, 0.0f, fabsf(pm - 0.765f));
+            float flake = smooth01(0.84f, 0.845f, pm);
+            float rim = smooth01(0.012f, 0.0f, fabsf(pm - 0.842f));
             col = mix3(col, conc, flake);
             col = mul3(col, 1 - rim * 0.25f);
             hgt = lerpf(hgt, 0.4f, flake) + rim * 0.1f;
@@ -470,8 +470,8 @@ void genShelterWallImpl(Surface& s, uint32_t seed, unsigned paintHex) {
     streaks(s, r, 22, 0.7f, 0.3f, hexc(0x6e5236), 0.1f, 0.0f, 0.05f);
     streaks(s, r, 14, 0.5f, 0.25f, hexc(0x4c4a40), 0.0f, 0.0f, 0.3f);
     std::vector<float> cr((size_t)n * n, 0.0f);
-    for (int c = 0; c < 8; c++) crackLine(cr, n, r, r.f() * n, r.f() * n * 0.7f, 1.57f + r.range(-1.0f, 1.0f), (int)(n * r.range(0.1f, 0.35f)), 0.5f * n / 512.0f, 1.3f, 0.45f, 2);
-    applyCracks(s, cr, 0.3f, 0.5f);
+    for (int c = 0; c < 5; c++) crackLine(cr, n, r, r.f() * n, r.f() * n * 0.7f, 1.57f + r.range(-0.6f, 0.6f), (int)(n * r.range(0.1f, 0.3f)), 0.3f * n / 512.0f, 1.0f, 0.35f, 1);
+    applyCracks(s, cr, 0.25f, 0.4f);
 }
 void genShelterWall(Surface& s, uint32_t seed) { genShelterWallImpl(s, seed, 0x4d6b55); }
 void genShelterWallBlue(Surface& s, uint32_t seed) { genShelterWallImpl(s, seed, 0x4f6478); }

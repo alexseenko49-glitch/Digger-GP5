@@ -3,6 +3,8 @@
 #include "game/ui/menu.h"
 #include "game/ui/panel.h"
 #include "game/ui/story_ui.h"
+#include "game/ui/journal.h"
+#include "game/ui/keypad.h"
 #include "core/audio.h"
 #include "core/log.h"
 #include <cmath>
@@ -77,6 +79,116 @@ void Game::setupScene(const std::string& scene, const std::string& time) {
         tpNow("ap", 100, 2.5f, 0);
         story.intro = false;
         storyStart();
+    } else if (scene == "gas" || scene == "rats" || scene == "radiation") {
+        // most dangerous shelter: a gas room / rats in the beam / a leaking barrel
+        Shelter& S = shelters[story.vault >= 0 ? story.vault : 0];
+        give("Фонарик", true);
+        flashOn = true;
+        zone = S.zone;
+        weld.timer = -1;
+        sv.battery = 64;
+        inv.add("Счётчик радиации");
+        prog.level = 3; prog.xp = 70;
+        const Hazard* want = nullptr;
+        for (auto& h : S.hazards)
+            if ((scene == "gas" && h.kind == HazardKind::Gas) || (scene == "radiation" && h.kind == HazardKind::Radiation)) { want = &h; break; }
+        if (scene == "gas" && want) {
+            inv.add("ГП-7"); inv.add("Фильтр"); inv.add("Фильтр");
+            toggleMask();
+            sv.filter = 72;
+            float cx = (want->x0 + want->x1) / 2, cz = (want->z0 + want->z1) / 2;
+            player.place(cx, -50, cz, 0);
+            player.lookAt({cx + 3, -49.2f, want->z0});
+            sv.inGas = true;
+        } else if (scene == "radiation" && want) {
+            player.place(want->x + 2.5f, -50, want->z + 0.5f, 0);
+            player.lookAt({want->x, -49.4f, want->z});
+            sv.rad = 34;
+        } else {
+            player.place(S.x - 2, -50, S.z + 3, -PI / 2);
+            player.lookAt({S.x + 8, -49.6f, S.z + 3});
+            spawnRats(S);
+            hand = "Лом";
+            inv.add("Лом");
+            inv.add("Налобник");
+            for (size_t i = 0; i < rats.size() && i < 3; i++) {
+                rats[i].pos = {S.x + 3.0f + i * 1.3f, -50, S.z + 2.4f + (i % 2) * 1.2f};
+                rats[i].yaw = -PI / 2;
+                rats[i].state = RatState::Chase;
+            }
+            sv.noise = 0.45f;
+            hp = 62;
+            sv.bleeding = true;
+            fx.hurt = 0.5f;
+            inv.add("Бинт");
+        }
+    } else if (scene == "journal" || scene == "map" || scene == "skills" || scene == "achievements" || scene == "shelter_map") {
+        tpNow("out", -14, 6.5f, 0);
+        prog.level = 4; prog.xp = 120; prog.perkPoints = 1;
+        prog.perks = {"silent", "lungs"};
+        prog.upFlash = 1;
+        prog.stats = {{"shelters", 2}, {"trips", 3}, {"masks", 7}, {"rats", 6}, {"searched", 14}, {"crates", 3}, {"artSold", 2}, {"contracts", 1}, {"earned", 640}};
+        prog.achievements = {"descent", "light", "crowbar", "masks"};
+        story.notes = 3;
+        for (int i = 0; i < 3 && i < (int)shelters.size(); i++) shelters[i].discovered = true;
+        shelters[0].visited = true;
+        refreshContracts();
+        contracts[0].accepted = true;
+        if (contracts.size() > 2) contracts[2].accepted = true;
+        collectorWants = "Кассета с эфиром";
+        granny = {true, {"Хлеб", "Молоко"}, 110};
+        grannyQuestText = "Квест: Хлеб, Молоко → 110 грн";
+        if (scene == "shelter_map") {
+            Shelter& S = shelters[story.vault];
+            zone = S.zone;
+            for (auto& h : S.hazards) h.seen = true;
+            player.place(S.x + 6, -50, S.z + 3, -PI / 2);
+        }
+        busy = true;
+        journal->open(scene == "journal" ? 0 : scene == "skills" ? 2 : scene == "achievements" ? 3 : 1);
+    } else if (scene == "board") {
+        tpNow("sw", 150, -9.6f, -PI / 2);
+        player.lookAt({152.6f, 301.9f, -9.6f});
+        openBoard();
+    } else if (scene == "board_view") {
+        tpNow("sw", 148.4f, -8.2f, 0);
+        player.lookAt({152.6f, 301.7f, -9.6f});
+    } else if (scene == "collector") {
+        tpNow("lam", 42, 1.8f, -PI / 2);
+        player.lookAt({45.6f, 301.4f, 1.8f});
+        for (const char* n : {"Значок ГО", "Кассета с эфиром", "Карта тоннелей", "Армейская фляга", "Золотой значок ГО"}) inv.add(n);
+        message.clear();
+        openCollector();
+    } else if (scene == "collector_view") {
+        tpNow("lam", 40.5f, 2.5f, -PI / 2);
+        player.lookAt({45.2f, 301.2f, 1.6f});
+    } else if (scene == "keypad") {
+        Shelter& S = shelters[story.vault];
+        zone = S.zone;
+        story.notes = 5;
+        player.place(world.zone(S.zone)->bounds.x1 - 2.2f, -50, S.z + 3, -PI / 2);
+        busy = true;
+        keypad->hint = "Код из записок деда: " + vaultCode();
+        keypad->open("«Объект-17»", [](const std::string&) { return false; });
+    } else if (scene == "vault") {
+        zone = "obj";
+        player.place(416.5f, -50, 421.5f, 0);
+        player.lookAt({420, -49.0f, 416.3f});
+    } else if (scene == "levelup") {
+        Shelter& S = shelters[0];
+        give("Фонарик", true);
+        zone = S.zone;
+        weld.timer = -1;
+        world.zone(S.zone)->lit = true;
+        player.place(S.x - 2, -50, S.z + 3, -PI / 2);
+        player.lookAt({S.x + 12, -49.5f, S.z + 3});
+        prog.level = 1;
+        addXp(200, "test");
+        feedItem("Медаль «За отвагу»");
+        feedItem("Батарейки");
+        feedItem("", "Отмечено на карте: убежище №3");
+        fx.tip = "Новый уровень! Открой «Журнал» (J) → «Навыки» и выбери перк. Здоровье восстановлено.";
+        fx.tipT = 8;
     } else {
         LOGW("unknown scene '%s', using city", scene.c_str());
         tpNow("out", -14, 6.5f, 0);

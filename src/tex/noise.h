@@ -19,9 +19,22 @@ struct Rng {
     bool chance(float p) { return f() < p; }
 };
 
-uint32_t hashu(int x, int y, uint32_t seed);
-float hash2(int x, int y, uint32_t seed);   // [0,1)
-inline int wrapi(int a, int p) { return p > 0 ? ((a % p) + p) % p : a; }
+inline uint32_t hashu(int x, int y, uint32_t seed) {
+    uint32_t h = (uint32_t)x * 0x8da6b343u ^ (uint32_t)y * 0xd8163841u ^ seed * 0xcb1ab31fu;
+    h ^= h >> 15;
+    h *= 0x2c1b3c6du;
+    h ^= h >> 12;
+    h *= 0x297a2d39u;
+    h ^= h >> 15;
+    return h;
+}
+inline float hash2(int x, int y, uint32_t seed) { return (hashu(x, y, seed) & 0xFFFFFF) / 16777216.0f; }   // [0,1)
+inline int wrapi(int a, int p) {
+    if (p <= 0) return a;
+    if ((unsigned)a < (unsigned)p) return a;   // fast path (common)
+    int m = a % p;
+    return m < 0 ? m + p : m;
+}
 
 // tileable value noise [0,1]
 float valueNoise(float x, float y, int period, uint32_t seed);

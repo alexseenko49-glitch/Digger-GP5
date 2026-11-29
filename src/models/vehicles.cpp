@@ -12,6 +12,8 @@ namespace models {
 using gfx::Mat;
 using namespace detail;
 
+void wheelQ(MeshBuilder& mb, int q, float outer);
+
 namespace {
 
 struct CarSpec {
@@ -132,8 +134,9 @@ void slopeGlass(MeshBuilder& mb, const CarSpec& s, Vector2 p0, Vector2 p1, float
     Vector3 A0 = {a.x, a.y, -(hwAt(a.y) - m)}, A1 = {a.x, a.y, hwAt(a.y) - m};
     Vector3 B0 = {b.x, b.y, -(hwAt(b.y) - m * 1.2f)}, B1 = {b.x, b.y, hwAt(b.y) - m * 1.2f};
     // orient towards n
-    Vector3 nn = Vector3CrossProduct(Vector3Subtract(A1, A0), Vector3Subtract(B0, A0));
-    if (nn.x * n.x + nn.y * n.y < 0) mb.quad(A0, A1, B1, B0, c);
+    // emit the winding whose normal points along n
+    Vector3 nn = Vector3CrossProduct(Vector3Subtract(A1, A0), Vector3Subtract(B1, A0));
+    if (nn.x * n.x + nn.y * n.y > 0) mb.quad(A0, A1, B1, B0, c);
     else mb.quad(A0, B0, B1, A1, c);
 }
 
@@ -151,7 +154,7 @@ void lightRound(MeshBuilder& mb, Vector3 p, float r, bool emissive, bool front) 
 
 void wheelAt(MeshBuilder& mb, Vector3 p, float r) {
     mb.push(); mb.translate(p.x, p.y, p.z); mb.scale(r / 0.31f);
-    wheel(mb);
+    wheelQ(mb, 0, p.z > 0 ? 1.0f : -1.0f);
     mb.pop();
 }
 
@@ -323,37 +326,46 @@ void carBody(MeshBuilder& mb, Color paint) {
     mb.pop();
 }
 
-void wheel(MeshBuilder& mb) {
-    // tyre (r 0.31, width 0.19) + steel rim with dish, hub cap and nuts — symmetric so the same
-    // mesh works on both sides of the car
+// q = 1: full quality (drivable car), q = 0: parked cars (fewer segments, outer face only)
+void wheelQ(MeshBuilder& mb, int q, float outer) {
+    // tyre (r 0.31, width 0.19) + steel rim with dish, hub cap and nuts. The full-quality wheel
+    // is symmetric so one mesh works on both sides of the drivable car.
     mb.push();
     mb.rotateX(kPi / 2);   // lathe axis Y -> wheel axis Z
     mb.mat(xmat(XMat::Rubber));
     Color t = hex(0x161616);
-    mb.lathe({{0.2f, -0.085f}, {0.255f, -0.095f}, {0.29f, -0.088f}, {0.308f, -0.065f}, {0.312f, 0.0f}, {0.308f, 0.065f}, {0.29f, 0.088f},
-              {0.255f, 0.095f}, {0.2f, 0.085f}},
-             t, 14, 40);
-    mb.mat(Mat::PaintedMetal);
-    Color rim = hex(0x9a9c9e);
+    int seg = q ? 16 : 10;
+    if (q) mb.lathe({{0.2f, -0.085f}, {0.255f, -0.095f}, {0.29f, -0.088f}, {0.308f, -0.065f}, {0.312f, 0.0f}, {0.308f, 0.065f}, {0.29f, 0.088f},
+                     {0.255f, 0.095f}, {0.2f, 0.085f}}, t, seg, 40);
+    else mb.lathe({{0.2f, -0.085f}, {0.28f, -0.092f}, {0.308f, -0.06f}, {0.308f, 0.06f}, {0.28f, 0.092f}, {0.2f, 0.085f}}, t, seg, 40);
+    Color rim = hex(0x5e6062);
     for (float sg : {-1.0f, 1.0f}) {
-        std::vector<Vector2> p = {{0.205f, 0.072f}, {0.19f, 0.058f}, {0.15f, 0.05f}, {0.1f, 0.066f}, {0.075f, 0.068f}};
-        if (sg < 0) for (auto& v : p) v.y = -v.y;
-        if (sg < 0) std::reverse(p.begin(), p.end());
-        // outer face ordering: from rim edge towards the hub faces +Y; mirrored for -Y
-        if (sg > 0) mb.lathe(p, rim, 12, 45);
-        else mb.lathe(p, rim, 12, 45);
-        mb.mat(xmat(XMat::Chrome));
-        std::vector<Vector2> hub = {{0.078f, sg * 0.066f}, {0.07f, sg * 0.085f}, {0.04f, sg * 0.097f}, {0.0f, sg * 0.1f}};
-        if (sg < 0) std::reverse(hub.begin(), hub.end());
-        mb.lathe(hub, hex(0xd8d8d8), 10, 60);
+        if (!q && sg != outer) {   // inner face: flat dark disc
+            mb.mat(Mat::Plain);
+            mb.cylinder({0, sg * 0.07f, 0}, 0.2f, 0.2f, 0.01f, hex(0x0c0c0c), seg, true);
+            continue;
+        }
         mb.mat(Mat::PaintedMetal);
-        for (int i = 0; i < 4; i++) {
-            float a = i * kPi / 2 + 0.785f;
-            mb.cylinder({cosf(a) * 0.115f, sg * 0.06f, sinf(a) * 0.115f}, 0.011f, 0.011f, 0.02f, hex(0x6a6a6a), 6);
+        std::vector<Vector2> p = q ? std::vector<Vector2>{{0.205f, 0.072f}, {0.19f, 0.058f}, {0.15f, 0.05f}, {0.1f, 0.066f}, {0.075f, 0.068f}}
+                                   : std::vector<Vector2>{{0.205f, 0.072f}, {0.17f, 0.052f}, {0.1f, 0.066f}, {0.075f, 0.068f}};
+        if (sg < 0) { for (auto& v : p) v.y = -v.y; std::reverse(p.begin(), p.end()); }
+        mb.lathe(p, rim, seg, 45);
+        mb.mat(xmat(XMat::Chrome));
+        std::vector<Vector2> hub = {{0.078f, sg * 0.066f}, {0.06f, sg * 0.09f}, {0.0f, sg * 0.1f}};
+        if (sg < 0) std::reverse(hub.begin(), hub.end());
+        mb.lathe(hub, hex(0xb8b8b8), q ? 10 : 8, 60);
+        if (q) {
+            mb.mat(Mat::PaintedMetal);
+            for (int i = 0; i < 4; i++) {
+                float a = i * kPi / 2 + 0.785f;
+                mb.cylinder({cosf(a) * 0.115f, sg * 0.06f, sinf(a) * 0.115f}, 0.011f, 0.011f, 0.02f, hex(0x6a6a6a), 6);
+            }
         }
     }
     mb.pop();
 }
+
+void wheel(MeshBuilder& mb) { wheelQ(mb, 1, 1); }
 
 void carStyled(MeshBuilder& mb, Color paint, int style) {
     CarSpec s = spec(style);

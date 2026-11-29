@@ -34,7 +34,7 @@ void KeypadUI::draw() {
     float s = S(), W = (float)GetScreenWidth(), H = (float)GetScreenHeight();
     if (errT_ > 0) errT_ -= GetFrameTime();
     dimBackground(190);
-    float pw = 420 * s, ph = std::min(H * 0.94f, 600 * s);
+    float pw = 440 * s, ph = std::min(H * 0.94f, 540 * s);
     Rectangle fr = {(W - pw) / 2, (H - ph) / 2, pw, ph};
     frame(fr, title_);
     if (button({fr.x + fr.width - 120 * s, fr.y + 10 * s, 106 * s, 40 * s}, "Закрыть") || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK)) {

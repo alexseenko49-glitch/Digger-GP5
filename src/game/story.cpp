@@ -170,9 +170,7 @@ void buildVaultZone(Game& g) {
     models::hermeticDoor(B.mb);
     B.mb.pop();
     B.light({VX, VY + 3.2f, VZ}, {1.0f, 0.85f, 0.6f}, 1.1f, 12);
-    B.light({VX, VY + 2.0f, VZ - 3.2f}, {0.5f, 1.0f, 0.55f}, 0.6f, 5);
-    z.lights.push_back({{VX, VY + 3.2f, VZ}, {1.0f, 0.85f, 0.6f}, 1.1f, 12});
-    z.lights.push_back({{VX, VY + 2.0f, VZ - 3.2f}, {0.5f, 1.0f, 0.55f}, 0.6f, 5});
+    B.light({VX, VY + 2.0f, VZ - 3.2f}, {0.5f, 1.0f, 0.55f}, 0.25f, 4);
     Game* gp = &g;
     B.ac(radio, "Рация деда: включить приём", [gp]() {
         if (gp->story.done) return gp->msg("Эфир молчит. Дед выйдет на связь в пятницу", 4);

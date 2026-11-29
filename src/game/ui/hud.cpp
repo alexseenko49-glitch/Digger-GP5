@@ -81,7 +81,7 @@ static void drawOverlays(Game& g) {
     }
     if (g.sv.inGas) {
         float leak = g.maskLeak();
-        DrawRectangle(0, 0, (int)W, (int)H, Color{60, 120, 20, (unsigned char)(30 + 60 * leak)});
+        DrawRectangle(0, 0, (int)W, (int)H, Color{60, 120, 20, (unsigned char)(12 + 70 * leak)});
     }
     if (g.sv.rad > 40) DrawRectangle(0, 0, (int)W, (int)H, Color{120, 140, 20, (unsigned char)std::min(60.0f, (g.sv.rad - 40))});
     float hurt = std::max(g.fx.hurt, g.hp < 25 ? 0.35f + 0.15f * std::sin((float)GetTime() * 5) : 0.0f);
@@ -289,7 +289,7 @@ HudActions Hud::draw(Game& g) {
         }
         if (g.fx.xpPop > 0 && !g.hideHud) {
             float k = 1.6f - g.fx.xpPop;
-            core::drawTextCentered("+" + std::to_string(g.fx.xpPopValue) + " XP", {W / 2 - 100 * s, H / 2 - 70 * s - k * 30 * s, 200 * s, 30 * s}, 24 * s,
+            core::drawTextCentered("+" + std::to_string(g.fx.xpPopValue) + " XP", {W / 2 - 100 * s, H / 2 + 72 * s + k * 20 * s, 200 * s, 30 * s}, 24 * s,
                                    withA(T.accent, std::min(1.0f, g.fx.xpPop * 2)), true, false);
         }
     }

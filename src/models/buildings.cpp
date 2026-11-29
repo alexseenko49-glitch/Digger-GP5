@@ -86,7 +86,7 @@ void windowUnit(MeshBuilder& mb, const Hole& h, gfx::MatId wallMat, Color wallCo
         mb.boxFaces({xm, yt, fz + 0.004f}, {W - 2 * fw, fw, fd}, 16 | 4 | 8, s.frame);
     }
     // galvanised outer sill
-    if (s.sill) mb.boxFaces({xm, h.y0 - 0.015f, -0.02f}, {W + 0.08f, 0.03f, 0.2f}, 16 | 4 | 8 | 1 | 2, hex(0x9a9e9e));
+    if (s.sill) mb.boxFaces({xm, h.y0 - 0.015f, -0.02f}, {W + 0.08f, 0.03f, 0.2f}, 16 | 4, hex(0x9a9e9e));
     if (s.grille) {
         Color g = hex(0x2a2a2a);
         for (int i = 1; i < 5; i++) mb.boxFaces({h.x0 + W * i / 5.0f, ym, 0.05f}, {0.025f, H + 0.1f, 0.025f}, 16 | 1 | 2, g);
@@ -97,7 +97,7 @@ void windowUnit(MeshBuilder& mb, const Hole& h, gfx::MatId wallMat, Color wallCo
 
 Color glassColor(Rng& r, bool lit) {
     static const unsigned dark[5] = {0x26323c, 0x2e3a40, 0x3a3630, 0x303c34, 0x22282e};
-    static const unsigned warm[6] = {0xffc070, 0xffe2b0, 0xffb060, 0xe8f0ff, 0xffd090, 0xc0d0ff};
+    static const unsigned warm[6] = {0x9a7448, 0xa08868, 0xa06a3a, 0x8a909a, 0xa0825a, 0x7a849a};   // curtains by day, glow at night
     return hex(lit ? warm[r.i(0, 5)] : dark[r.i(0, 4)]);
 }
 
@@ -141,7 +141,7 @@ void laundry(MeshBuilder& mb, float x0, float x1, float y, float z, Rng& r) {
     while (x < x1 - 0.3f) {
         float wdt = r.range(0.25f, 0.6f), hh = r.range(0.3f, 0.7f);
         if (x + wdt > x1 - 0.05f) break;
-        mb.bevelBox({x + wdt / 2, y - hh / 2, z + r.range(-0.02f, 0.02f)}, {wdt, hh, 0.02f}, 0.008f, hex(cl[r.i(0, 7)]));
+        mb.boxFaces({x + wdt / 2, y - hh / 2, z + r.range(-0.02f, 0.02f)}, {wdt, hh, 0.02f}, 16 | 32, hex(cl[r.i(0, 7)]));
         x += wdt + r.range(0.05f, 0.25f);
     }
 }
@@ -150,7 +150,7 @@ void laundry(MeshBuilder& mb, float x0, float x1, float y, float z, Rng& r) {
 void balcony(MeshBuilder& mb, float x, float y, float w, float d, float storeyH, int type, bool top, Rng& r, Color wallCol) {
     bool wu = mb.worldUV(true);
     mb.mat(Mat::Concrete);
-    mb.bevelBox({x, y - 0.08f, d / 2}, {w, 0.16f, d}, 0.02f, hex(0xa8a49a));
+    mb.boxFaces({x, y - 0.08f, d / 2}, {w, 0.16f, d}, 1 | 2 | 4 | 8 | 16, hex(0xa8a49a));
     static const unsigned panelCols[6] = {0xdad6cc, 0xb8c8d0, 0xa8b89a, 0xd8c8a8, 0xc8c0b8, 0x8a9aa8};
     Color pc = hex(panelCols[r.i(0, 5)]);
     const float ph = 1.0f, t = 0.05f;
@@ -158,19 +158,20 @@ void balcony(MeshBuilder& mb, float x, float y, float w, float d, float storeyH,
         mb.worldUV(false);
         mb.mat(Mat::PaintedMetal);
         Color rc = hex(r.chance(0.5f) ? 0x3a3a38 : 0x5a6a5a);
-        mb.boxFaces({x, y + ph, d - 0.03f}, {w, 0.05f, 0.05f}, 63, rc);
-        mb.boxFaces({x, y + 0.12f, d - 0.03f}, {w, 0.04f, 0.04f}, 63, rc);
-        for (float s : {-1.0f, 1.0f}) mb.boxFaces({x + s * (w / 2 - 0.03f), y + ph, d / 2}, {0.05f, 0.05f, d}, 63, rc);
-        int n = (int)(w / 0.14f);
+        mb.boxFaces({x, y + ph, d - 0.03f}, {w, 0.05f, 0.05f}, 4 | 8 | 16 | 32, rc);
+        mb.boxFaces({x, y + 0.12f, d - 0.03f}, {w, 0.04f, 0.04f}, 4 | 16 | 32, rc);
+        for (float s : {-1.0f, 1.0f}) mb.boxFaces({x + s * (w / 2 - 0.03f), y + ph, d / 2}, {0.05f, 0.05f, d}, 1 | 2 | 4 | 8, rc);
+        int n = (int)(w / 0.2f);
         for (int i = 1; i < n; i++) mb.boxFaces({x - w / 2 + w * i / n, y + ph / 2, d - 0.03f}, {0.022f, ph, 0.022f}, 16 | 32 | 1 | 2, rc);
         for (float s : {-1.0f, 1.0f})
-            for (int i = 1; i < 6; i++) mb.boxFaces({x + s * (w / 2 - 0.03f), y + ph / 2, d * i / 6}, {0.022f, ph, 0.022f}, 1 | 2 | 16 | 32, rc);
+            for (int i = 1; i < 4; i++) mb.boxFaces({x + s * (w / 2 - 0.03f), y + ph / 2, d * i / 6}, {0.022f, ph, 0.022f}, 1 | 2 | 16 | 32, rc);
     } else {   // panel parapet (asbestos-cement / painted)
         mb.mat(Mat::Plaster);
-        mb.bevelBox({x, y + ph / 2, d - t / 2}, {w, ph, t}, 0.012f, pc);
-        for (float s : {-1.0f, 1.0f}) mb.bevelBox({x + s * (w / 2 - t / 2), y + ph / 2, d / 2}, {t, ph, d - 0.02f}, 0.012f, shade(pc, 0.95f));
+        mb.boxFaces({x, y + ph / 2, d - t / 2}, {w, ph, t}, 16 | 32 | 1 | 2 | 8, pc);
+        for (float s : {-1.0f, 1.0f}) mb.boxFaces({x + s * (w / 2 - t / 2), y + ph / 2, d / 2 - 0.005f}, {t, ph, d - 0.06f}, 1 | 2 | 8, shade(pc, 0.95f));
         mb.mat(Mat::PaintedMetal);
-        mb.boxFaces({x, y + ph + 0.015f, d - t / 2}, {w + 0.02f, 0.03f, t + 0.03f}, 63, hex(0x6a6e70));
+        mb.boxFaces({x, y + ph + 0.015f, d - t / 2}, {w + 0.02f, 0.03f, t + 0.03f}, 4 | 8 | 16 | 32, hex(0x6a6e70));
+        for (float s : {-1.0f, 1.0f}) mb.boxFaces({x + s * (w / 2 - t / 2), y + ph + 0.015f, d / 2}, {t + 0.03f, 0.03f, d - 0.05f}, 4 | 1 | 2, hex(0x6a6e70));
     }
     mb.worldUV(false);
     if (type == 2) {   // glazed: frames + glass up to the next slab
@@ -183,7 +184,7 @@ void balcony(MeshBuilder& mb, float x, float y, float w, float d, float storeyH,
         mb.quad({x + w / 2 - 0.02f, gy0, d - 0.02f}, {x + w / 2 - 0.02f, gy0, 0.02f}, {x + w / 2 - 0.02f, gy1, 0.02f}, {x + w / 2 - 0.02f, gy1, d - 0.02f}, gc);
         mb.quad({x - w / 2 + 0.02f, gy0, 0.02f}, {x - w / 2 + 0.02f, gy0, d - 0.02f}, {x - w / 2 + 0.02f, gy1, d - 0.02f}, {x - w / 2 + 0.02f, gy1, 0.02f}, gc);
         mb.mat(Mat::PaintedMetal);
-        int n = 4;
+        int n = 3;
         for (int i = 0; i <= n; i++) mb.boxFaces({x - w / 2 + 0.03f + (w - 0.06f) * i / n, (gy0 + gy1) / 2, d}, {0.05f, gy1 - gy0, 0.05f}, 16 | 1 | 2, fc);
         mb.boxFaces({x, gy1, d}, {w, 0.06f, 0.06f}, 16 | 4 | 8, fc);
         mb.boxFaces({x, gy0 + 0.02f, d}, {w, 0.05f, 0.06f}, 16 | 4, fc);
@@ -199,7 +200,7 @@ void balcony(MeshBuilder& mb, float x, float y, float w, float d, float storeyH,
     }
     if (r.chance(0.18f)) {   // boxes / sledge / jars stacked on the balcony
         mb.mat(Mat::CrateWood);
-        mb.bevelBox({x + r.range(-0.6f, 0.6f), y + 0.2f, d * 0.4f}, {0.5f, 0.4f, 0.4f}, 0.02f, hex(0xa08a6a));
+        mb.boxFaces({x + r.range(-0.6f, 0.6f), y + 0.2f, d * 0.4f}, {0.5f, 0.4f, 0.4f}, 1 | 2 | 4 | 16 | 32, hex(0xa08a6a));
     }
     mb.worldUV(wu);
     (void)wallCol;
@@ -215,9 +216,9 @@ void drainpipeAt(MeshBuilder& mb, float x, float top, float z) {
     Color g = hex(0x8c9092);
     mb.mat(Mat::PaintedMetal);
     mb.push(); mb.translate(x, top - 0.55f, z);
-    mb.lathe({{0.05f, -0.05f}, {0.07f, 0.0f}, {0.17f, 0.2f}, {0.17f, 0.3f}}, g, 8, 40);   // funnel
+    mb.lathe({{0.05f, -0.05f}, {0.07f, 0.0f}, {0.17f, 0.2f}, {0.17f, 0.3f}}, g, 6, 40);   // funnel
     mb.pop();
-    mb.pipe({{x, top - 0.6f, z}, {x, 0.55f, z}, {x, 0.25f, z + 0.25f}, {x, 0.2f, z + 0.4f}}, 0.06f, g, 8, false, 0.15f);
+    mb.pipe({{x, top - 0.6f, z}, {x, 0.55f, z}, {x, 0.25f, z + 0.25f}, {x, 0.2f, z + 0.4f}}, 0.06f, g, 6, false, 0.15f);
     for (float y = 1.5f; y < top - 1; y += 2.8f) mb.boxFaces({x, y, z - 0.08f}, {0.16f, 0.04f, 0.1f}, 63, hex(0x5a5e60));   // clamps
 }
 
@@ -254,7 +255,7 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
     Rng r(seed + 17);
     const float plinth = 1.2f, fh = 2.8f;
     int floors = std::max(2, (int)std::lround((h - plinth - 0.8f) / fh));
-    bool tall = (seed % 4u) == 1u;   // some blocks are 9-storey
+    bool tall = (seed % 5u) == 1u;   // some blocks are 9-storey
     if (tall) floors = 9;
     const float top = plinth + floors * fh;          // roof slab level
     const int bays = std::max(3, 2 * (int)std::lround(w / 5.2f) + 1);
@@ -315,7 +316,7 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
                 if (f >= 1) {
                     float y0 = plinth + f * fh - 1.4f + 1.15f;
                     Hole hw = {cx - 0.6f, cx + 0.6f, y0, y0 + 1.15f};
-                    WinStyle s; s.type = 1; s.frame = hex(0xd8d4c8); s.lit = true; s.glass = hex(0xd8e0c8);
+                    WinStyle s; s.type = 1; s.frame = hex(0xd8d4c8); s.lit = true; s.glass = hex(0x8a9a80);
                     wins.push_back({hw, s});
                     holes.push_back(hw);
                 }
@@ -365,17 +366,16 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
         // air conditioners and satellite dishes on random windows
         int acs = 0, dishes = 0;
         for (auto& wi : wins) {
-            if (wi.s.type == 0 && wi.h.y0 > plinth + 1 && acs < 5 && r.chance(0.12f)) {
+            if (wi.s.type == 0 && wi.h.y0 > plinth + 1 && acs < 3 && r.chance(0.12f)) {
                 airCon(mb, {wi.h.x1 + 0.45f, wi.h.y0 + 0.2f, 0});
                 acs++;
-            } else if (wi.s.type == 0 && dishes < 3 && wi.h.y0 > plinth + 2 && r.chance(0.07f)) {
+            } else if (wi.s.type == 0 && dishes < 2 && wi.h.y0 > plinth + 2 && r.chance(0.07f)) {
                 satDish(mb, {wi.h.x0 - 0.35f, wi.h.y1 - 0.2f, 0}, r.range(-0.4f, 0.4f), 0.28f);
                 dishes++;
             }
         }
         // drainpipes
-        drainpipeAt(mb, -w / 2 + 0.35f, top + 0.4f, 0.12f);
-        drainpipeAt(mb, w / 2 - 0.35f, top + 0.4f, 0.12f);
+        drainpipeAt(mb, front ? -w / 2 + 0.35f : w / 2 - 0.35f, top + 0.4f, 0.12f);
         mb.pop();
     }
 

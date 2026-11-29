@@ -3,17 +3,6 @@
 
 namespace tex {
 
-uint32_t hashu(int x, int y, uint32_t seed) {
-    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + seed * 2246822519u + 0x9E3779B9u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    h ^= h >> 16;
-    h *= 0x7feb352du;
-    h ^= h >> 15;
-    return h;
-}
-
-float hash2(int x, int y, uint32_t seed) { return (hashu(x, y, seed) & 0xFFFFFF) / 16777216.0f; }
-
 static inline int ffloor(float v) { int i = (int)v; return (v < (float)i) ? i - 1 : i; }
 
 float valueNoise(float x, float y, int period, uint32_t seed) {
@@ -34,7 +23,9 @@ static const float kGrad[16][2] = {
 float gradNoise(float x, float y, int period, uint32_t seed) {
     int xi = ffloor(x), yi = ffloor(y);
     float fx = x - xi, fy = y - yi;
-    int x0 = wrapi(xi, period), x1 = wrapi(xi + 1, period), y0 = wrapi(yi, period), y1 = wrapi(yi + 1, period);
+    int x0 = wrapi(xi, period), y0 = wrapi(yi, period);
+    int x1 = x0 + 1, y1 = y0 + 1;
+    if (period > 0) { if (x1 >= period) x1 = 0; if (y1 >= period) y1 = 0; }
     auto g = [&](int cx, int cy, float dx, float dy) {
         const float* gr = kGrad[hashu(cx, cy, seed) & 15];
         return gr[0] * dx + gr[1] * dy;
@@ -78,26 +69,27 @@ float ridged(float x, float y, int period, int oct, uint32_t seed) {
 
 Voronoi voronoi(float x, float y, int period, uint32_t seed, float jitter) {
     int xi = ffloor(x), yi = ffloor(y);
-    Voronoi r{1e9f, 1e9f, 0, 0, 0};
-    for (int j = -1; j <= 1; j++)
-        for (int i = -1; i <= 1; i++) {
-            int cx = xi + i, cy = yi + j;
-            int wx = wrapi(cx, period), wy = wrapi(cy, period);
-            uint32_t h = hashu(wx, wy, seed);
-            float ox = 0.5f + jitter * (((h & 0xFFFF) / 65535.0f) - 0.5f);
-            float oy = 0.5f + jitter * ((((h >> 16) & 0xFFFF) / 65535.0f) - 0.5f);
-            float px = cx + ox, py = cy + oy;
-            float dx = px - x, dy = py - y, d = sqrtf(dx * dx + dy * dy);
-            if (d < r.f1) {
-                r.f2 = r.f1;
-                r.f1 = d;
-                r.id = h;
-                r.px = px;
-                r.py = py;
-            } else if (d < r.f2) {
-                r.f2 = d;
+    int wx[3], wy[3];
+    for (int k = 0; k < 3; k++) { wx[k] = wrapi(xi + k - 1, period); wy[k] = wrapi(yi + k - 1, period); }
+    float b1 = 1e9f, b2 = 1e9f;
+    Voronoi r{0, 0, 0, 0, 0};
+    const float js = jitter * (1.0f / 65535.0f);
+    const float jo = 0.5f - jitter * 0.5f;
+    for (int j = 0; j < 3; j++)
+        for (int i = 0; i < 3; i++) {
+            uint32_t h = hashu(wx[i], wy[j], seed);
+            float px = (xi + i - 1) + jo + js * (h & 0xFFFF);
+            float py = (yi + j - 1) + jo + js * (h >> 16);
+            float dx = px - x, dy = py - y, d = dx * dx + dy * dy;
+            if (d < b1) {
+                b2 = b1; b1 = d;
+                r.id = h; r.px = px; r.py = py;
+            } else if (d < b2) {
+                b2 = d;
             }
         }
+    r.f1 = sqrtf(b1);
+    r.f2 = sqrtf(b2);
     return r;
 }
 

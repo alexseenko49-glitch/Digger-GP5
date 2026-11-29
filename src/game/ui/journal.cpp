@@ -272,10 +272,14 @@ void JournalUI::drawMap(Game& g, Rectangle area) {
     struct Pin { float x, z; const char* name; Color c; };
     const Pin pins[] = {{0, 16, "БТА", hexc(0x4a8ad0)}, {22, 16, "LambARDd", hexc(0xc07bff)}, {-30, 16, "Четверочка", hexc(0x4ab04a)},
                         {46, 16, "Мебель", hexc(0xc08040)}, {70, 16, "Больница", hexc(0xe0e0e0)}, {-20, -32, "Дом", T.accent}};
+    int pi = 0;
     for (auto& p : pins) {
         Vector2 c = P(p.x, p.z);
         R(p.x - 7, p.x + 7, p.z - 4, p.z + 4, p.c);
-        core::drawText(p.name, {c.x - 20 * s, c.y + 6 * s}, 13 * s, WHITE, true);
+        Vector2 m = core::measureText(p.name, 12 * s, true);
+        float ly2 = p.z < 0 ? c.y - 22 * s : (pi++ % 2 ? c.y + 8 * s : c.y + 22 * s);
+        DrawRectangleRounded({c.x - m.x / 2 - 4 * s, ly2 - 1 * s, m.x + 8 * s, 16 * s}, 0.4f, 4, Color{0, 0, 0, 150});
+        core::drawText(p.name, {c.x - m.x / 2, ly2}, 12 * s, p.c, true);
     }
     int found = 0;
     for (auto& sh : g.shelters) {

@@ -84,7 +84,7 @@ BakeOpts B(float nrm, float cav = 0.6f, int rad = 4, float alb = 0.25f) {
 
 int tierFor(int quality) {
 #if defined(DIGGER_ANDROID)
-    return quality >= 2 ? 1 : quality == 1 ? 1 : 0;   // phones: 512 big / 256 others at most
+    return quality >= 1 ? 1 : 0;   // phones: 512 big / 256 others at most (GPU memory)
 #else
     return quality <= 0 ? 1 : 2;                      // desktop: 1024 big
 #endif
@@ -122,19 +122,20 @@ void buildLibrary(int quality) {
     double t0 = GetTime();
     g_gpuBytes = 0;
     if (quality < 0) quality = gfx::renderer().quality();
-    const int tier = tierFor(quality);
+    int tier = tierFor(quality);
+    if (const char* tv = getenv("DIGGER_TEX_TIER")) tier = std::clamp(atoi(tv), 0, 2);   // testing: force a tier
     using gfx::Mat;
     const int E = -1;
     std::vector<Job> jobs = {
         {"panel_facade", (int)Mat::PanelFacade, E, genPanelFacade, 0, 19, 1.0f / 12.0f, B(2.0f, 0.5f, 3, 0.2f)},
         {"asphalt", (int)Mat::Asphalt, E, genAsphalt, 0, 14, 0.2f, B(2.5f, 0.5f, 3)},
         {"grass", (int)Mat::Grass, E, genGrass, 0, 16, 0.25f, B(2.0f, 0.6f, 3)},
-        {"brick", (int)Mat::Brick, E, genBrick, 0, 12, 0.5f, B(4.0f, 0.6f, 4)},
-        {"silicate_brick", E, (int)Surf::SilicateBrick, genSilicateBrick, 0, 31, 0.5f, B(4.0f, 0.6f, 4)},
-        {"concrete", (int)Mat::Concrete, E, genConcrete, 0, 13, 1.0f / 3.0f, B(2.5f, 0.5f, 4)},
+        {"brick", (int)Mat::Brick, E, genBrick, 1, 12, 0.5f, B(4.0f, 0.6f, 4)},
+        {"silicate_brick", E, (int)Surf::SilicateBrick, genSilicateBrick, 1, 31, 0.5f, B(4.0f, 0.6f, 4)},
+        {"concrete", (int)Mat::Concrete, E, genConcrete, 1, 13, 1.0f / 3.0f, B(2.5f, 0.5f, 4)},
         {"plaster", (int)Mat::Plaster, E, genPlaster, 0, 18, 1.0f / 3.0f, B(2.0f, 0.4f, 4, 0.15f)},
         {"shelter_wall", E, (int)Surf::ShelterWall, genShelterWall, 0, 32, 0.25f, B(2.5f, 0.5f, 4)},
-        {"shelter_wall_blue", E, (int)Surf::ShelterWallBlue, genShelterWallBlue, 1, 33, 0.25f, B(2.5f, 0.5f, 4)},
+        {"shelter_wall_blue", E, (int)Surf::ShelterWallBlue, genShelterWallBlue, 0, 33, 0.25f, B(2.5f, 0.5f, 4)},
         {"shelter_floor", E, (int)Surf::ShelterFloor, genShelterFloor, 0, 34, 0.25f, B(2.5f, 0.5f, 4)},
         {"sidewalk", (int)Mat::Sidewalk, E, genSidewalk, 1, 15, 0.5f, B(3.0f, 0.6f, 3)},
         {"dirt", (int)Mat::Dirt, E, genDirt, 1, 17, 0.3f, B(3.0f, 0.6f, 3)},
@@ -209,7 +210,7 @@ void buildLibrary(int quality) {
     size_t written = 0;
     for (size_t k = 0; k < jobs.size(); k++)
         if (!toWrite[k].empty() && cache::writeFile(jobs[k].name, toWrite[k])) written += toWrite[k].size();
-    if (useCache) printf("tex: cache %d/%d materials loaded, %.1f MB written", fromCache, (int)jobs.size(), written / 1048576.0);
+    if (useCache) printf("tex: cache %d/%d materials loaded, %.1f MB written\n", fromCache, (int)jobs.size(), written / 1048576.0);
     double tGen = GetTime() - t0;
 
     const char* dumpDir = getenv("DIGGER_DUMP_TEXTURES");
@@ -217,6 +218,8 @@ void buildLibrary(int quality) {
         MakeDirectory(dumpDir);
         for (auto& j : jobs) dumpMaps(dumpDir, j);
         LOGI("tex: dumped %d materials to %s", (int)jobs.size(), dumpDir);
+        for (int k = 0; k < (int)Decal::Count; k++)
+            for (uint32_t v = 0; v < 2; v++) decalMaterial((Decal)k, v);
     }
 
     // GPU upload + registration (main thread)

@@ -5,7 +5,11 @@
 #include "core/assets.h"
 #include "core/i18n.h"
 #include "core/platform.h"
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <map>
+#include <vector>
 #include <string>
 
 namespace tex {
@@ -13,29 +17,162 @@ using namespace detail;
 
 static std::map<std::string, gfx::MatId> g_signCache;
 
+// High-resolution sign fonts (the UI font atlas is 48 px; signs need ~64-140 px glyphs, so
+// text rendered from it was upscaled and soft). Loaded lazily at 128 px and downsampled by
+// ImageTextEx -> crisp antialiased lettering.
+static Font g_signFont[2] = {};
+static const Font& signFont(bool bold) {
+    Font& f = g_signFont[bold ? 1 : 0];
+    if (f.glyphCount == 0) {
+        std::vector<int> cp;
+        for (int c = 32; c < 127; c++) cp.push_back(c);
+        for (int c = 0xA0; c <= 0xFF; c++) cp.push_back(c);
+        for (int c = 0x400; c <= 0x45F; c++) cp.push_back(c);
+        for (int c : {0x490, 0x491, 0x2013, 0x2014, 0x2116, 0x2190, 0x2191, 0x2192, 0x2193, 0x00B7, 0x00B3, 0x2022, 0x26A0})
+            cp.push_back(c);
+        f = LoadFontEx(core::assetPath(bold ? "fonts/DejaVuSans-Bold.ttf" : "fonts/DejaVuSans.ttf").c_str(), 128, cp.data(), (int)cp.size());
+        if (f.glyphCount == 0 || !f.glyphs) f = core::uiFont(bold);
+    }
+    return f;
+}
+
 static void drawTextFit(Image& img, const std::string& text, Rectangle box, float size, Color fg, bool bold) {
-    const Font& f = core::uiFont(bold);
+    const Font& f = signFont(bold);
     const std::string& t = core::tr(text);
-    Vector2 m = MeasureTextEx(f, t.c_str(), size, size * 0.02f);
-    if (m.x > box.width) { size *= box.width / m.x; m = MeasureTextEx(f, t.c_str(), size, size * 0.02f); }
-    ImageDrawTextEx(&img, f, t.c_str(), {box.x + (box.width - m.x) / 2, box.y + (box.height - m.y) / 2}, size, size * 0.02f, fg);
+    float sp = size * 0.02f;
+    Vector2 m = MeasureTextEx(f, t.c_str(), size, sp);
+    if (m.x > box.width) { size *= box.width / m.x; sp = size * 0.02f; m = MeasureTextEx(f, t.c_str(), size, sp); }
+    ImageDrawTextEx(&img, f, t.c_str(), {box.x + (box.width - m.x) / 2, box.y + (box.height - m.y) / 2}, size, sp, fg);
+}
+
+// Text coverage mask (0..1 per pixel, w x h), text fitted & centred in box.
+static std::vector<float> textMask(const std::string& text, int w, int h, Rectangle box, float size, bool bold) {
+    std::vector<float> m((size_t)w * h, 0.0f);
+    const Font& f = signFont(bold);
+    const std::string& t = core::tr(text);
+    float sp = size * 0.03f;
+    Vector2 ms = MeasureTextEx(f, t.c_str(), size, sp);
+    if (ms.x > box.width) { size *= box.width / ms.x; sp = size * 0.03f; ms = MeasureTextEx(f, t.c_str(), size, sp); }
+    if (t.empty()) return m;
+    Image ti = ImageTextEx(f, t.c_str(), size, sp, WHITE);
+    ImageFormat(&ti, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    int ox = (int)(box.x + (box.width - ti.width) / 2), oy = (int)(box.y + (box.height - ti.height) / 2);
+    const Color* p = (const Color*)ti.data;
+    for (int y = 0; y < ti.height; y++)
+        for (int x = 0; x < ti.width; x++) {
+            int X = ox + x, Y = oy + y;
+            if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+            m[(size_t)Y * w + X] = p[y * ti.width + x].a / 255.0f;
+        }
+    UnloadImage(ti);
+    return m;
+}
+
+static std::vector<float> blurMask(const std::vector<float>& m, int w, int h, int r) {
+    std::vector<float> t(m.size()), o(m.size());
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float a = 0; int c = 0;
+            for (int k = -r; k <= r; k++) { int xx = x + k; if (xx >= 0 && xx < w) { a += m[(size_t)y * w + xx]; c++; } }
+            t[(size_t)y * w + x] = a / c;
+        }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float a = 0; int c = 0;
+            for (int k = -r; k <= r; k++) { int yy = y + k; if (yy >= 0 && yy < h) { a += t[(size_t)yy * w + x]; c++; } }
+            o[(size_t)y * w + x] = a / c;
+        }
+    return o;
+}
+
+// debug: DIGGER_DUMP_TEXTURES=<dir> also writes sign / decal images
+static void dumpSign(const Image& img, const std::string& name) {
+    const char* dir = getenv("DIGGER_DUMP_TEXTURES");
+    if (!dir || !*dir) return;
+    std::string n;
+    for (unsigned char c : name) n += (isalnum(c) ? (char)c : '_');
+    ExportImage(img, (std::string(dir) + "/sign_" + n + ".png").c_str());
+}
+
+static C3 toC3(Color c) { return {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f}; }
+
+// Signs: painted enamel / sheet-metal plates (non-emissive) or back-lit light boxes (emissive).
+// Rendered at 2x the requested size (capped) for crisp lettering in close-ups.
+static Image signImageEx(const std::string& text, Color bgc, Color fgc, int w0, int h0, bool border, bool lightbox) {
+    int ss = (w0 * h0 <= 512 * 192) ? 2 : 1;
+    int w = w0 * ss, h = h0 * ss;
+    uint32_t seed = 7919u;
+    for (char c : text) seed = seed * 31u + (unsigned char)c;
+    seed ^= (uint32_t)w0 * 2654435761u;
+    Rng r(seed);
+    C3 bg = toC3(bgc), fg = toC3(fgc);
+    int b = border ? std::max(3, h / 14) : 0;
+    float pad = border ? b * 2.2f : h * 0.08f;
+    std::vector<float> tm = textMask(text, w, h, {pad + w * 0.03f, pad * 0.6f, w - 2 * pad - w * 0.06f, h - pad * 1.2f}, h * 0.56f, true);
+    std::vector<float> glow;
+    if (lightbox) glow = blurMask(tm, w, h, std::max(2, h / 24));
+    std::vector<float> shadow = blurMask(tm, w, h, std::max(1, h / 64));
+    Image img = GenImageColor(w, h, bgc);
+    Color* px = (Color*)img.data;
+    float fx = 1.0f / w, fy = 1.0f / h;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            size_t i = (size_t)y * w + x;
+            float u = x * fx, v = y * fy;
+            float fine = fbmG(u * 64, v * 64 * h / (float)w + 3, 0, 2, seed + 1);
+            float big = fbmG(u * 4, v * 4 * h / (float)w, 0, 3, seed + 2);
+            C3 c = bg;
+            // plate: subtle vertical gradient (light box: brighter centre), noise
+            if (lightbox) {
+                float dx = (u - 0.5f) * 2, dy = (v - 0.5f) * 2;
+                c = mul3(c, 1.15f - 0.25f * (dx * dx * 0.5f + dy * dy));
+            } else {
+                c = mul3(c, 1.04f - v * 0.08f + (fine - 0.5f) * 0.06f + (big - 0.5f) * 0.08f);
+            }
+            // text drop shadow / emboss + lettering (paint wears off on old plates)
+            float ta = tm[i];
+            if (!lightbox) {
+                float sh = (x >= ss * 2 && y >= ss * 2) ? shadow[i - ss * 2 - (size_t)ss * 2 * w] : 0;
+                c = mul3(c, 1 - sh * 0.35f);
+                float wear = smooth01(0.62f, 0.7f, fbmG(u * 40, v * 40 * h / (float)w, 0, 3, seed + 3));
+                ta *= 1 - wear * 0.8f;
+                c = mix3(c, fg, ta);
+            } else {
+                c = mix3(c, mix3(c, fg, 0.6f), glow[i] * 0.8f);
+                c = mix3(c, mix3(fg, C3{1, 1, 1}, 0.35f), ta);
+            }
+            // border: dark rim, thin inner line in the text colour
+            if (border) {
+                int e = std::min(std::min(x, w - 1 - x), std::min(y, h - 1 - y));
+                if (e < b) c = mul3(lightbox ? C3{0.1f, 0.1f, 0.11f} : mix3(bg, C3{0.05f, 0.05f, 0.05f}, 0.8f), 0.9f + (fine - 0.5f) * 0.3f);
+                else if (e >= b + b / 2 && e < b + b / 2 + std::max(1, ss)) c = mix3(c, fg, lightbox ? 0.35f : 0.7f);
+                // screws in the corners
+                for (int k = 0; k < 4; k++) {
+                    float cx = (k & 1) ? w - b * 0.5f : b * 0.5f, cy = (k & 2) ? h - b * 0.5f : b * 0.5f;
+                    float d = sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    if (d < b * 0.38f) c = mul3(C3{0.6f, 0.6f, 0.58f}, 0.7f + 0.3f * (1 - d / (b * 0.38f)));
+                }
+            }
+            // weathering on painted plates: dirt from the top edge, rust at the rim, chips
+            if (!lightbox) {
+                float dirt = smooth01(0.55f, 0.85f, big) * 0.25f + smooth01(0.25f, 0.0f, v) * 0.1f;
+                c = mix3(c, C3{0.25f, 0.22f, 0.18f}, dirt);
+                float chip = smooth01(0.74f, 0.76f, fbmG(u * 24, v * 24 * h / (float)w, 0, 4, seed + 4));
+                int e = std::min(std::min(x, w - 1 - x), std::min(y, h - 1 - y));
+                chip = std::max(chip, smooth01(0.6f, 0.65f, fine + (1 - std::min(1.0f, e / (float)(b * 3 + 4))) * 0.4f) * 0.9f);
+                c = mix3(c, C3{0.32f, 0.2f, 0.13f}, chip);
+            } else {
+                float dust = smooth01(0.6f, 0.9f, big) * 0.12f;
+                c = mul3(c, 1 - dust);
+            }
+            px[i] = Color{clampByte(c.r * 255), clampByte(c.g * 255), clampByte(c.b * 255), 255};
+        }
+    (void)r;
+    return img;
 }
 
 Image signImage(const std::string& text, Color bg, Color fg, int w, int h, bool border) {
-    Rng r((uint32_t)text.size() * 7919u + w);
-    Image img = GenImageColor(w, h, bg);
-    // dirt like the original tex(): faint brown/grey blotches
-    for (int i = 0; i < 60; i++)
-        rect(img, (int)(r.f() * w), (int)(r.f() * h), (int)(w * 0.3f), (int)(h * 0.15f), (i % 2) ? Color{122, 74, 32, 255} : Color{85, 85, 85, 255}, 0.08f);
-    if (border) {
-        int b = std::max(2, h / 12);
-        ImageDrawRectangle(&img, 0, 0, w, b, BLACK);
-        ImageDrawRectangle(&img, 0, h - b, w, b, BLACK);
-        ImageDrawRectangle(&img, 0, 0, b, h, BLACK);
-        ImageDrawRectangle(&img, w - b, 0, b, h, BLACK);
-    }
-    drawTextFit(img, text, {w * 0.05f, 0, w * 0.9f, (float)h}, h * 0.5f, fg, true);
-    return img;
+    return signImageEx(text, bg, fg, w, h, border, false);
 }
 
 gfx::MatId signMaterial(const std::string& text, Color bg, Color fg, int w, int h, bool emissive, bool border) {
@@ -44,8 +181,147 @@ gfx::MatId signMaterial(const std::string& text, Color bg, Color fg, int w, int 
     auto it = g_signCache.find(key);
     if (it != g_signCache.end()) return it->second;
     gfx::MaterialDesc d;
-    d.albedo = upload(signImage(text, bg, fg, w, h, border), false);
-    d.emissive = emissive ? 0.7f : 0.0f;
+    Image si = signImageEx(text, bg, fg, w, h, border, emissive);
+    dumpSign(si, std::to_string(g_signCache.size()) + "_" + std::to_string(w) + "x" + std::to_string(h));
+    d.albedo = upload(si, false);
+    d.emissive = emissive ? 0.9f : 0.0f;
+    d.roughness = emissive ? 0.25f : 0.5f;   // light box acrylic / enamel paint
+    d.metallic = 0.0f;
+    d.uvScale = 1;
+    gfx::MatId id = gfx::addMaterial(d);
+    g_signCache[key] = id;
+    return id;
+}
+
+// ------------------------------------------------------------------ decals
+// Transparent cards (albedo.a = coverage). Cached per kind+variant.
+static Image decalImage(Decal kind, uint32_t var) {
+    Rng r(var * 7919u + (uint32_t)kind * 104729u + 1);
+    const int W = 512, H = kind == Decal::Poster ? 704 : (kind == Decal::Graffiti ? 256 : 512);
+    std::vector<float> a((size_t)W * H, 0.0f);
+    std::vector<C3> col((size_t)W * H, C3{0, 0, 0});
+    auto at = [&](int x, int y) { return (size_t)y * W + x; };
+    switch (kind) {
+        case Decal::Graffiti: {
+            static const char* tags[] = {"ЦОЙ ЖИВ", "ДИГГЕР", "ГП-5", "СТАЛКЕР", "ЗЕНИТ", "КИНО", "ПТУ-14", "Z0NA"};
+            static const unsigned cols[] = {0x2a2a2a, 0xb02020, 0x2050b0, 0x30a040, 0xd0d0d0, 0x8030a0};
+            std::string t = tags[var % 8];
+            C3 c = hexc(cols[(var / 8 + var) % 6]);
+            std::vector<float> m = textMask(t, W, H, {20, 30, W - 40.0f, H - 80.0f}, H * 0.6f, true);
+            // spray: soft overspray halo + speckles + drips
+            std::vector<float> halo = blurMask(m, W, H, 6);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    float sp = (hashu(x, y, var) & 255) / 255.0f;
+                    float v = std::max(m[at(x, y)], halo[at(x, y)] * 0.5f * (sp > 0.4f ? 1.f : 0.3f));
+                    a[at(x, y)] = v * 0.92f;
+                    col[at(x, y)] = c;
+                }
+            for (int d = 0; d < 14; d++) {
+                int x = r.irange(30, W - 30), y0 = 0;
+                for (int y = H - 1; y > 0; y--) if (m[at(x, y)] > 0.5f) { y0 = y; break; }
+                if (!y0) continue;
+                int len = r.irange(10, 60);
+                for (int k = 0; k < len && y0 + k < H; k++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                        float t = 1 - (float)k / len;
+                        size_t i = at(std::clamp(x + dx, 0, W - 1), y0 + k);
+                        a[i] = std::max(a[i], 0.85f * t * (dx == 0 ? 1.f : 0.5f));
+                        col[i] = c;
+                    }
+            }
+            break;
+        }
+        case Decal::Poster: {
+            static const char* heads[] = {"ГРАЖДАНСКАЯ\nОБОРОНА", "ПРОПАЛ\nЧЕЛОВЕК", "КУПЛЮ\nПРОТИВОГАЗЫ", "СЛАВА\nТРУДУ!"};
+            static const char* subs[] = {"ПРИ СИГНАЛЕ «ВНИМАНИЕ ВСЕМ!»\nВКЛЮЧИ РАДИО", "ВИДЕВШИХ ПРОСЬБА\nСООБЩИТЬ", "ДОРОГО · ТЕЛ. 2-14-85",
+                                         "ПЯТИЛЕТКУ — В ЧЕТЫРЕ ГОДА!"};
+            static const unsigned paper[] = {0xe6dcc0, 0xeeeae0, 0xd8e0e8, 0xe8d8b0};
+            static const unsigned ink[] = {0xa01818, 0x202020, 0x1a3a80, 0xb01010};
+            int k = var % 4;
+            C3 pc = hexc(paper[k]), ic = hexc(ink[k]);
+            std::vector<float> m1 = textMask(heads[k], W, H, {30, 40, W - 60.0f, 260}, 96, true);
+            std::vector<float> m2 = textMask(subs[k], W, H, {30, 330, W - 60.0f, 120}, 34, false);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    float u = (float)x / W, v = (float)y / H;
+                    float fine = fbmG(u * 60, v * 80, 0, 2, var + 3);
+                    float big = fbmG(u * 4, v * 5, 0, 3, var + 4);
+                    // torn, ragged outline: alpha falls off at a noisy border
+                    float e = std::min(std::min(u, 1 - u), std::min(v, 1 - v)) * 40 + (big - 0.5f) * 3;
+                    float torn = smooth01(0.2f, 0.6f, e - (k == 1 && u > 0.7f && v < 0.2f ? 6.f : 0.f));
+                    C3 c = mul3(pc, 0.95f + (fine - 0.5f) * 0.12f);
+                    c = mix3(c, ic, std::max(m1[at(x, y)], m2[at(x, y)] * 0.9f));
+                    if (k == 0 || k == 3) { // red stripe / star motif area
+                        if (v > 0.68f && v < 0.92f && fabsf(u - 0.5f) < 0.36f) {
+                            float sx = (u - 0.5f) / 0.36f, sy = (v - 0.8f) / 0.12f;
+                            float ang = atan2f(sy, sx), rr = sqrtf(sx * sx + sy * sy);
+                            float star = rr < 0.55f + 0.35f * cosf(ang * 5) ? 1.f : 0.f;
+                            c = mix3(c, ic, star * 0.9f);
+                        }
+                    } else if (v > 0.66f && v < 0.94f) {
+                        // "photo" block: halftone grey
+                        float hf = 0.5f + 0.5f * sinf(x * 0.9f) * sinf(y * 0.9f);
+                        if (fabsf(u - 0.5f) < 0.3f) c = mix3(c, C3{0.3f, 0.3f, 0.3f}, 0.3f + big * 0.5f * hf);
+                    }
+                    // ageing: yellowing, water stain, dirt
+                    c = mix3(c, hexc(0xb89a60), smooth01(0.5f, 0.9f, big) * 0.35f);
+                    c = mul3(c, 1 - smooth01(0.6f, 0.8f, fbmG(u * 8, v * 8, 0, 3, var + 5)) * 0.2f);
+                    a[at(x, y)] = torn;
+                    col[at(x, y)] = c;
+                }
+            break;
+        }
+        case Decal::Leak:
+        case Decal::Soot: {
+            bool leak = kind == Decal::Leak;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    float u = (float)x / W, v = (float)y / H;
+                    float n1 = fbmG(u * 6, v * 3, 0, 4, var + 11);
+                    float sx = (u - 0.5f) * 2;
+                    // leak: narrow at the top, spreading downwards; soot: plume spreading upwards
+                    float vv = leak ? v : 1 - v;
+                    float wdt = 0.15f + vv * 0.6f;
+                    float shape = smooth01(wdt, wdt * 0.4f, fabsf(sx) + (n1 - 0.5f) * 0.5f) * smooth01(1.0f, 0.75f, vv) * smooth01(0.0f, 0.08f, vv);
+                    float streak = leak ? fbmG(u * 40, v * 2, 0, 2, var + 12) : 0.5f;
+                    float alpha = shape * (0.45f + 0.35f * streak);
+                    float tide = leak ? smooth01(0.08f, 0.0f, fabsf(shape - 0.25f)) * 0.3f : 0;
+                    a[at(x, y)] = clamp01(alpha + tide);
+                    col[at(x, y)] = leak ? mix3(hexc(0x6a5032), hexc(0x3a2a1c), tide * 2 + n1 * 0.3f) : mul3(hexc(0x1a1816), 0.8f + n1 * 0.4f);
+                }
+            break;
+        }
+        case Decal::Crack:
+        default: {
+            std::vector<float> m((size_t)W * H, 0.0f);
+            for (int c = 0; c < 3; c++) crackLine(m, W, r, W * 0.5f, H * 0.5f, r.f() * 6.28f, r.irange(150, 300), 2.0f, 1.0f, 0.35f, 2);
+            std::vector<float> halo = blurMask(m, W, H, 3);
+            for (size_t i = 0; i < m.size(); i++) {
+                a[i] = std::max(m[i], halo[i] * 0.35f);
+                col[i] = m[i] > 0.3f ? C3{0.08f, 0.07f, 0.06f} : C3{0.35f, 0.33f, 0.3f};
+            }
+            break;
+        }
+    }
+    Image img = GenImageColor(W, H, BLANK);
+    Color* px = (Color*)img.data;
+    for (size_t i = 0; i < a.size(); i++)
+        px[i] = Color{clampByte(col[i].r * 255), clampByte(col[i].g * 255), clampByte(col[i].b * 255), clampByte(a[i] * 255)};
+    return img;
+}
+
+gfx::MatId decalMaterial(Decal kind, uint32_t variant) {
+    std::string key = "#decal" + std::to_string((int)kind) + "|" + std::to_string(variant % 8);
+    auto it = g_signCache.find(key);
+    if (it != g_signCache.end()) return it->second;
+    gfx::MaterialDesc d;
+    Image di = decalImage(kind, variant % 8);
+    dumpSign(di, "decal" + std::to_string((int)kind) + "_" + std::to_string(variant % 8));
+    d.albedo = upload(di, false);
+    d.transparent = true;
+    d.castsShadow = false;
+    d.roughness = kind == Decal::Poster ? 0.85f : kind == Decal::Graffiti ? 0.6f : 0.9f;
     d.uvScale = 1;
     gfx::MatId id = gfx::addMaterial(d);
     g_signCache[key] = id;
