@@ -4,6 +4,8 @@
 #include "game/items.h"
 #include "game/ui/hud.h"
 #include "game/ui/icons.h"
+#include "game/ui/journal.h"
+#include "game/ui/keypad.h"
 #include "game/ui/menu.h"
 #include "game/ui/panel.h"
 #include "game/ui/story_ui.h"
@@ -14,6 +16,7 @@
 #include "core/input.h"
 #include "core/log.h"
 #include "core/platform.h"
+#include "core/sfx.h"
 #include "gfx/material.h"
 #include "gfx/renderer.h"
 #include "gfx/weather.h"
@@ -42,7 +45,10 @@ bool Game::init(const core::AppOptions& o) {
     panel = std::make_unique<ui::PanelUI>();
     storyUI = std::make_unique<ui::StoryUI>();
     menu = std::make_unique<ui::MenuUI>();
+    journal = std::make_unique<ui::JournalUI>();
+    keypad = std::make_unique<ui::KeypadUI>();
     panel->onClose = [this]() { if (!dead) busy = descent.active || fade.active; };
+    keypad->onClose = [this]() { if (!dead) busy = descent.active || fade.active; };
 
     if (!o.screenshot.empty()) {
         setupScene(o.scene, o.time);
@@ -80,14 +86,17 @@ void Game::buildWorld(unsigned s) {
     people.clear();
     walkers.clear();
     killDigger();
+    rats.clear();
     world.clear();
     seed = s;
     rng.seed(s);
     noGo = buildCity(*this);
     buildInteriors(*this);
     generateShelters(s);
+    placeHazards();
     spawnCityPeople();
     setupCar();
+    buildExtras();
     // re-place furniture saved in the apartment
     std::vector<Placed> keep = placed;
     placed.clear();
@@ -120,6 +129,13 @@ void Game::newGame(unsigned s) {
     kitchenFridge = {{"Хлеб", 0}, {"Консервы", 0}, {"Вода", 0}};
     granny = GrannyQuest();
     grannyQuestText.clear();
+    sv = Survival();
+    prog = Progress();
+    contracts.clear();
+    contractsDay = 0;
+    collectorWants.clear();
+    collectorDay = 0;
+    fx = Feedback();
     tod = 0.25f;
     dead = false;
     busy = false;
@@ -226,6 +242,11 @@ void Game::addItem(const std::string& n) {
         c = r < 0.4f ? 0 : r < 0.7f ? 1 : r < 0.9f ? 2 : 3;
     }
     inv.add(n, c);
+    feedItem(n);
+    if (items::isArtifact(n)) {
+        stat("artifacts");
+        if (items::rarity(n) == items::Legendary) stat("legendary");
+    }
 }
 
 void Game::give(const std::string& n, bool equip) {
@@ -244,6 +265,9 @@ void Game::wearItem(const std::string& n, float p) {
 
 void Game::penalty() {
     inv.clear();
+    sv.bleeding = false;
+    sv.rad = 0;
+    sv.filter = 0;
     money >>= 1;
     hp = hunger = thirst = 100;
     worn.clear();
@@ -259,8 +283,12 @@ void Game::gameOver(const std::string& reason) {
     busy = true;
     deathReason = reason;
     panel->close();
+    journal->close(*this);
+    keypad->close();
+    busy = true;
     menu->view = ui::MenuView::GameOver;
     killDigger();
+    clearRats();
     LOGI("game: game over: %s", reason.c_str());
 }
 
@@ -270,6 +298,8 @@ void Game::revive() {
     fade.active = false;
     weld = Weld();
     killDigger();
+    clearRats();
+    fx.hurt = fx.shake = 0;
     for (auto& [id, z] : world.zones()) z.lit = false;
     tpNow("hosp", -170, -1.2f, 0);
     player.pitch = 0.3f;
@@ -277,6 +307,13 @@ void Game::revive() {
     menu->view = ui::MenuView::Pause;
     msg("Ты очнулся в больнице. Вещи потеряны, деньги поделены пополам.", 6);
     save();
+}
+
+void Game::openJournal(int tab) {
+    if (busy || paused || dead) return;
+    busy = true;
+    journal->open(tab);
+    core::sfx::play(core::sfx::Id::Click, 0.5f);
 }
 
 void Game::use() {
@@ -324,13 +361,13 @@ void Game::frame(float dt) {
         menu->draw(*this);
         return;
     }
-    bool overlay = panel->isOpen() || storyUI->isOpen() || paused || dead;
+    bool overlay = panel->isOpen() || storyUI->isOpen() || journal->isOpen() || keypad->isOpen() || paused || dead;
     bool wasPaused = paused;
     if (!overlay) hud->claim(*this);
     update(dt);
     drawWorld();
     gfx::renderer().present();
-    overlay = panel->isOpen() || storyUI->isOpen() || paused || dead;
+    overlay = panel->isOpen() || storyUI->isOpen() || journal->isOpen() || keypad->isOpen() || paused || dead;
     if (!overlay || panel->isOpen()) {
         ui::HudActions a = hud->draw(*this);
         if (!panel->isOpen()) {
@@ -338,10 +375,16 @@ void Game::frame(float dt) {
             if (a.crouch && !busy) player.toggleCrouch();
             if (a.jump && !busy) player.jump();
             if (a.inventory) openBackpack();
+            if (a.journal) openJournal(0);
+            if (a.light && !busy) toggleLight();
+            if (a.mask && !busy) toggleMask();
+            if (a.heal && !busy) quickHeal();
             if (a.pause && !dead) { paused = true; menu->view = ui::MenuView::Pause; }
         }
     }
     if (panel->isOpen()) panel->draw();
+    else if (keypad->isOpen()) keypad->draw();
+    else if (journal->isOpen()) journal->draw(*this);
     else if (storyUI->isOpen()) storyUI->draw();
     else if (dead) menu->draw(*this);
     else if (paused) {
@@ -365,11 +408,16 @@ void Game::frame(float dt) {
 }
 
 void Game::update(float dt) {
-    if (IsKeyPressed(KEY_BACK) && !panel->isOpen() && !storyUI->isOpen() && !dead) { paused = !paused; menu->view = ui::MenuView::Pause; }
-    bool overlay = panel->isOpen() || storyUI->isOpen();
+    if (IsKeyPressed(KEY_BACK) && !panel->isOpen() && !storyUI->isOpen() && !journal->isOpen() && !keypad->isOpen() && !dead) { paused = !paused; menu->view = ui::MenuView::Pause; }
+    bool overlay = panel->isOpen() || storyUI->isOpen() || journal->isOpen() || keypad->isOpen();
     if (paused || dead) { core::audio::setRunning(false); return; }
     if (messageT > 0) messageT -= dt;
+    float prevTod = tod;
     tod = std::fmod(tod + dt / 480.0f, 1.0f);
+    if (tod < prevTod) {   // a new day: fresh contracts, a new collector order
+        prog.day++;
+        if (started && zone != "ap") msg("Новый день: " + std::to_string(prog.day) + ". На доске объявлений — новые заказы", 4);
+    }
     // weather: occasional rain showers
     rainTimer -= dt;
     if (rainTimer <= 0) { rainTimer = 60 + rand01() * 120; rain = rand01() < 0.35f ? 0.5f + rand01() * 0.5f : 0; }
@@ -391,7 +439,11 @@ void Game::update(float dt) {
         if (IsKeyPressed(KEY_E)) use();
         if (IsKeyPressed(KEY_C)) player.toggleCrouch();
         if (IsKeyPressed(KEY_I) || IsKeyPressed(KEY_TAB)) openBackpack();
-        if (IsKeyPressed(KEY_F)) { flashOn = !flashOn; msg(flashOn ? "Фонарик включён" : "Фонарик выключен"); }
+        if (IsKeyPressed(KEY_F)) toggleLight();
+        if (IsKeyPressed(KEY_G)) toggleMask();
+        if (IsKeyPressed(KEY_H)) quickHeal();
+        if (IsKeyPressed(KEY_J)) openJournal(0);
+        if (IsKeyPressed(KEY_M)) openJournal(1);
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_P)) { paused = true; menu->view = ui::MenuView::Pause; }
     } else if (car.driving && (IsKeyPressed(KEY_E) || IsKeyPressed(KEY_ESCAPE))) {
         exitCar();
@@ -410,7 +462,15 @@ void Game::update(float dt) {
     }
     updateStats(dt);
     updateHazards(dt);
+    updateSurvival(dt);
     updateNpcs(dt);
+    updateCreatures(dt);
+    updateProgress(dt);
+    // camera shake (damage, hits)
+    if (fx.shake > 0) {
+        float a = fx.shake * 0.12f;
+        player.shake = {(rand01() - 0.5f) * a, (rand01() - 0.5f) * a, (rand01() - 0.5f) * a};
+    } else player.shake = {};
     // prop animations (falling bars, crate lids)
     for (auto& p : world.props()) {
         if (p.fallT >= 0 && p.visible) {
@@ -434,12 +494,14 @@ void Game::update(float dt) {
 
 void Game::updateStats(float dt) {
     if (dead || (busy && !descent.active)) return;
-    float rm = player.running ? 2.2f : 1.0f;
+    float rm = (player.running ? 2.2f : 1.0f) * (hasPerk("endurance") ? 0.75f : 1.0f);
     hunger = std::max(0.0f, hunger - dt * rm * 100 / 2100);
     thirst = std::max(0.0f, thirst - dt * rm * 100 / 2100);
     if (hunger <= 0 || thirst <= 0) {
         hp -= dt * 2;
         if (hp <= 0) gameOver(hunger > 0 ? "Ты умер от жажды." : "Ты умер от голода.");
+        static float warn = 0;
+        if ((warn -= dt) <= 0) { warn = 20; msg(hunger <= 0 ? "Ты голоден: здоровье тает. Поешь!" : "Жажда: здоровье тает. Попей воды!"); }
     }
 }
 
@@ -460,7 +522,7 @@ void Game::updateHazards(float dt) {
     }
     if (glowTimer > 0) glowTimer -= dt;
     // flashlight wears out
-    bool lightUsed = flashOn && ((hand == "Фонарик" && cond("Фонарик") < 3) || (inv.has("Налобник") && cond("Налобник") < 3)) && curZone().kind == ZoneKind::Dark;
+    bool lightUsed = lightWorks() && curZone().kind == ZoneKind::Dark;
     if (lightUsed && (flashWear += dt) > 150) {
         flashWear = 0;
         wearItem(hand == "Фонарик" ? "Фонарик" : "Налобник", 0.3f);

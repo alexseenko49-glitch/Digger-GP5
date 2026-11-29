@@ -9,6 +9,7 @@ namespace game::ui {
 
 struct HudActions {
     bool action = false, crouch = false, jump = false, runToggle = false, inventory = false, pause = false;
+    bool journal = false, light = false, mask = false, heal = false;
 };
 
 class Hud {

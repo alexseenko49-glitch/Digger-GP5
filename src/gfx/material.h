@@ -37,18 +37,36 @@ enum class Mat : MatId {
     Count
 };
 
+// PBR material (metallic/roughness workflow, glTF-like). See src/gfx/README.md "Material slot contract".
+//   final albedo = albedo.rgb (sRGB-ish, multiplied by vertex colour and draw tint)
+//   normal map  = tangent-space, OpenGL convention (+Y = up/green), RGB = n*0.5+0.5; the
+//                 renderer builds the tangent frame from screen-space derivatives, so meshes
+//                 need no tangents. Missing -> flat (0.5,0.5,1).
+//   orm map     = R: ambient occlusion, G: roughness, B: metallic (linear, like glTF ORM).
+//                 Missing -> AO 1, roughness = `roughness`, metallic = `metallic`.
+//                 When present, G/B are used as-is and the `roughness`/`metallic` scalars are ignored.
 struct MaterialDesc {
     Texture2D albedo{};       // id 0 -> renderer uses a white texture
-    Texture2D normal{};       // optional (unused by the basic renderer yet)
-    float specular = 0.08f;   // specular strength
-    float shininess = 16.0f;
-    float emissive = 0.0f;    // constant self-illumination (0..1)
+    Texture2D normal{};       // optional tangent-space normal map (id 0 -> flat)
+    Texture2D orm{};          // optional AO/Roughness/Metallic map (id 0 -> scalars below)
+    float roughness = -1.0f;  // 0..1 perceptual roughness; < 0 = derive from `shininess` (legacy)
+    float metallic = 0.0f;    // 0 dielectric .. 1 metal
+    float normalScale = 1.0f; // strength of the normal map (0 = ignore)
+    float aoStrength = 1.0f;  // 0 = ignore the AO channel, 1 = full
+    float specular = 0.08f;   // legacy Blinn strength; now scales dielectric F0 (0.08 -> F0 0.04)
+    float shininess = 16.0f;  // legacy Blinn exponent; used only when roughness < 0
+    float emissive = 0.0f;    // constant self-illumination (0..1, multiplied by albedo; HDR >1 ok)
     float nightEmissive = 0.0f; // emissive * albedo.a * night factor (lit windows)
     bool transparent = false; // alpha-blended pass
     bool unlit = false;
     bool doubleSided = false;
+    bool castsShadow = true;  // false for glass, decals, emissive cards, foliage cards if needed
+    bool wetable = false;     // horizontal surfaces darken + get glossy reflections in rain
     float uvScale = 1.0f;     // texture repeats per metre (used by mesh builders)
 };
+
+// Effective roughness for a material (resolves the legacy shininess fallback).
+float materialRoughness(const MaterialDesc& d);
 
 void materialsInit();         // creates defaults (white textures) for all built-in ids
 void materialsShutdown();     // unloads registered textures
@@ -58,5 +76,7 @@ inline MaterialDesc& material(Mat m) { return material((MatId)m); }
 void setMaterial(Mat m, const MaterialDesc& d);
 int materialCount();
 Texture2D whiteTexture();
+Texture2D flatNormalTexture();   // (128,128,255)
+Texture2D defaultOrmTexture();   // (255,255,255): AO 1, roughness x1, metal x1 (scalars decide)
 
 }  // namespace gfx

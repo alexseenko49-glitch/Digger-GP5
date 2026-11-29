@@ -31,7 +31,7 @@ int Inventory::used() const {
     for (auto& it : items) if (!items::isFurniture(it.name)) u++;
     return u;
 }
-int Inventory::capacity() const { return items::bagCapacity(bag.level, bag.cond); }
+int Inventory::capacity() const { return items::bagCapacity(bag.level, bag.cond) + extra; }
 int Inventory::maskCount() const {
     int c = 0;
     for (auto& it : items) if (items::isMask(it.name)) c++;

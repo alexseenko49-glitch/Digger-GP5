@@ -23,6 +23,10 @@ struct Player {
     float moveAmount = 0;              // 0..1, for head bob / hand sway
     bool running = false;              // actually moving fast this frame
     float fov = 70;
+    float speedMul = 1;                // hazards (flooded rooms) slow the player down
+    float bobPhase = 0;                // head bob (camera only; picking uses the unbobbed eye)
+    float bobAmp = 0;
+    Vector3 shake{};                   // camera shake offset (set by the game each frame)
 
     Vector3 forward() const;           // view direction
     Vector3 flatForward() const;       // horizontal

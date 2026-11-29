@@ -3,6 +3,7 @@
 #include "game/game.h"
 #include "game/items.h"
 #include "game/ui/panel.h"
+#include "core/sfx.h"
 #include <cmath>
 
 namespace game {
@@ -12,6 +13,7 @@ void Game::buy(const std::string& n, int p) {
     if (items::isUnique(n) && inv.has(n)) return msg("Уже куплено");
     if (money < p) return msg("Не хватает денег");
     money -= p;
+    core::sfx::play(core::sfx::Id::Coin, 0.5f, 0.8f);
     if (items::isUnique(n)) give(n, n == "Фонарик");
     else inv.add(n);
     msg("Куплено: " + n + " за " + std::to_string(p) + " грн");
@@ -33,8 +35,11 @@ void Game::sellMask(int i) {
     inv.removeAt(i);
     int f = inv.indexOf("Фильтр");
     if (f < 0) p /= 2; else inv.removeAt(f);
-    int pr = (int)std::lround(p);
+    int pr = sellBonus((int)std::lround(p));
     money += pr;
+    stat("earned", pr);
+    addXp(std::max(3, pr / 15), "Продажа");
+    core::sfx::play(core::sfx::Id::Coin, 0.8f);
     if (hand == n && !inv.has(n)) setHand("");
     msg("Продан " + n + " за " + std::to_string(pr) + " грн" + (f < 0 ? " (без фильтра вдвое дешевле)" : ""));
 }
@@ -107,7 +112,7 @@ void Game::openSellPanel() {
             if (!items::isMask(it.name)) continue;
             ui::PanelEntry e;
             e.item = it.name;
-            e.sub = std::to_string(items::sellPrice(it.name, it.cond)) + " грн · " + items::conditionLabel(it.name, it.cond);
+            e.sub = std::to_string(sellBonus(items::sellPrice(it.name, it.cond))) + " грн · " + items::conditionLabel(it.name, it.cond);
             e.pick = [this, i]() { sellMask((int)i); };
             v.push_back(e);
         }

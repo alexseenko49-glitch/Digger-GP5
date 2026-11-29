@@ -1,5 +1,6 @@
 #include "game/ui/icons.h"
 #include "game/items.h"
+#include "game/placeholders.h"
 #include "core/assets.h"
 #include "gfx/renderer.h"
 #include "models/models.h"
@@ -29,7 +30,7 @@ const Texture2D* itemIcon(const std::string& item) {
     auto p = kPng.find(item);
     if (p != kPng.end()) ic.png = core::imageTexture(p->second);
     if (ic.png) { ic.ok = true; g_icons[item] = ic; return ic.png; }
-    const gfx::MeshSet* ms = items::isFurniture(item) ? models::furnitureModel(item) : models::itemModel(item);
+    const gfx::MeshSet* ms = items::isFurniture(item) ? models::furnitureModel(item) : game::gameItemModel(item);
     if (!ms || ms->empty()) { g_icons[item] = ic; return nullptr; }
     ic.rt = LoadRenderTexture(128, 128);
     SetTextureFilter(ic.rt.texture, TEXTURE_FILTER_BILINEAR);

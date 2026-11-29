@@ -13,8 +13,13 @@ Vector3 Player::flatForward() const { return {-sinf(yaw), 0, -cosf(yaw)}; }
 
 Camera3D Player::camera() const {
     Camera3D c{};
-    c.position = pos;
-    c.target = Vector3Add(pos, forward());
+    // head bob: vertical bounce + slight side sway, scaled by how fast we move
+    Vector3 f = flatForward();
+    Vector3 right = {-f.z, 0, f.x};
+    float by = sinf(bobPhase * 2) * 0.045f * bobAmp, bx = sinf(bobPhase) * 0.03f * bobAmp;
+    Vector3 p = {pos.x + right.x * bx + shake.x, pos.y + by + shake.y, pos.z + right.z * bx + shake.z};
+    c.position = p;
+    c.target = Vector3Add(Vector3Add(p, forward()), {shake.x * 2, shake.y * 2, shake.z * 2});
     c.up = {0, 1, 0};
     c.fovy = fov;
     c.projection = CAMERA_PERSPECTIVE;
@@ -54,7 +59,7 @@ void Player::update(float dt, const PlayerInput& in, const World& w, const std::
         pitch = std::clamp(pitch + in.look.y, -1.4f, 1.4f);
         float f = std::clamp(in.move.y, -1.0f, 1.0f), s = std::clamp(in.move.x, -1.0f, 1.0f);
         bool fast = in.run && !crouch;
-        float v = (crouch ? 2.0f : fast ? 7.0f : 4.2f) * dt;
+        float v = (crouch ? 2.0f : fast ? 7.0f : 4.2f) * speedMul * dt;
         float nx = pos.x + (-sinf(yaw) * f + cosf(yaw) * s) * v;
         float nz = pos.z + (-cosf(yaw) * f - sinf(yaw) * s) * v;
         moveAmount = std::min(1.0f, sqrtf(f * f + s * s));
@@ -63,6 +68,8 @@ void Player::update(float dt, const PlayerInput& in, const World& w, const std::
         if (!w.blocked(zoneId, pos.x, nz)) pos.z = nz;
         if (in.jump) jump();
     }
+    bobAmp += ((jumpY > 0 ? 0.0f : moveAmount * (running ? 1.4f : crouch ? 0.5f : 1.0f)) - bobAmp) * std::min(1.0f, dt * 8);
+    bobPhase += dt * (running ? 6.5f : crouch ? 3.2f : 4.8f) * std::max(moveAmount, 0.0f) * (speedMul < 1 ? 0.7f : 1.0f);
     if (jumpV != 0 || jumpY > 0) {
         jumpV -= 16 * dt;
         jumpY = std::max(0.0f, jumpY + jumpV * dt);

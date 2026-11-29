@@ -1,5 +1,6 @@
 #include "core/audio.h"
 #include "core/platform.h"
+#include "core/sfx.h"
 #include "core/log.h"
 #include "raylib.h"
 #include <algorithm>
@@ -41,10 +42,12 @@ void init() {
         }
     }
     g_slots[(int)Track::Bunny].music.looping = true;
+    sfx::init();
 }
 
 void shutdown() {
     if (!g_ready) return;
+    sfx::shutdown();
     for (auto& s : g_slots) {
         if (s.loaded) UnloadMusicStream(s.music);
         if (s.data) UnloadFileData(s.data);

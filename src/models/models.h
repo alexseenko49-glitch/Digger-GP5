@@ -21,6 +21,8 @@ void shopBuilding(MeshBuilder& mb, const std::string& name, Color body, Color aw
 void shelterEntrance(MeshBuilder& mb, float w, float h, Color body);
 void garage(MeshBuilder& mb, Color body, Color door);
 void hospitalBuilding(MeshBuilder& mb);
+// Rooftop/shaft "mushroom" ventilation head of a shelter (also usable standalone, ~1.4 m tall).
+void shelterVent(MeshBuilder& mb, Color body);
 
 // ------------------------------------------------------------------ street props (props.cpp)
 void tree(MeshBuilder& mb, float scale, unsigned seed);
@@ -33,12 +35,19 @@ void sportsField(MeshBuilder& mb);                 // football field with goals 
 void basketballCourt(MeshBuilder& mb);
 void fenceSegment(MeshBuilder& mb, float len, Color col);
 void hedge(MeshBuilder& mb, float len);
+void bush(MeshBuilder& mb, float scale, unsigned seed);          // ~1.2 m shrub
+void grassTuft(MeshBuilder& mb, float scale, unsigned seed);     // a few crossed blades, ~0.3 m
 
 // ------------------------------------------------------------------ vehicles (vehicles.cpp)
-// Car body along X (length 4.3). Wheels included.
+// Car along X (front = +X, length <= 4.4, width 1.75). Wheels included. The body style
+// (0 sedan "Zhiguli", 1 large sedan "Volga", 2 hatchback, 3 van "Bukhanka") is picked from the
+// paint colour so parked cars vary; carStyled() picks it explicitly.
 void car(MeshBuilder& mb, Color paint);
-void carBody(MeshBuilder& mb, Color paint);       // without wheels (for the drivable car)
-void wheel(MeshBuilder& mb);                       // one wheel, axis Z, radius 0.36
+void carStyled(MeshBuilder& mb, Color paint, int style);
+// Body without wheels (drivable car: wheels drawn separately at x ±1.4, y 0.38, z ±0.88).
+void carBody(MeshBuilder& mb, Color paint);
+void carBodyStyled(MeshBuilder& mb, Color paint, int style);
+void wheel(MeshBuilder& mb);                       // one wheel, axis Z, radius 0.36 (tyre + rim + hub)
 void bus(MeshBuilder& mb, Color paint);
 
 // ------------------------------------------------------------------ shelter (shelter_props.cpp)
@@ -60,8 +69,21 @@ void barrel(MeshBuilder& mb, Color c);
 void medBed(MeshBuilder& mb);
 void bar(MeshBuilder& mb);                          // one hatch grille bar (0.2 x 1.6 x 0.2)
 void noteOnBox(MeshBuilder& mb);                    // grandfather's note on a small box
+// extra shelter dressing (origin on the floor/wall as noted; front +Z)
+void cageLamp(MeshBuilder& mb, bool lit);           // wall/ceiling bulkhead lamp with a wire cage, mount at origin, lamp below
+void pipeRun(MeshBuilder& mb, float len, int count, Color c);  // horizontal pipes along X (centred), with wall brackets at z=0, pipes at +Z
+void cableTray(MeshBuilder& mb, float len);         // perforated tray along X with cables, hangs below origin
+void ventDuct(MeshBuilder& mb, float len);          // rectangular duct along X with flanges
+void gasMaskOnHook(MeshBuilder& mb, unsigned seed); // a ГП-5 hanging from a wall hook (origin on the wall)
+void militaryCrate(MeshBuilder& mb, unsigned seed); // closed green ammo-style crate 0.9 x 0.4 x 0.5
+void hatch(MeshBuilder& mb, bool open);             // round floor/shaft hatch with wheel, 1.1 m, on the ground
 
 // ------------------------------------------------------------------ people (people.cpp)
+// Articulated humanoid. Parts are separate meshes with pivots so gameplay can animate them:
+//   body (pelvis+torso+head), upper legs at hipL/R, lower legs at kneeL/R (relative to the upper
+//   leg pivot), upper arms at shoulderL/R, forearms at elbowL/R (relative to the upper arm).
+// animatePerson() poses everything for a walk phase (radians, one stride per 2π) and an arm wave
+// and calls draw(meshSet, worldMatrix) for each part — use it instead of hand-placing parts.
 struct PersonStyle {
     Color shirt = {58, 90, 138, 255};
     Color pants = {42, 46, 56, 255};
@@ -70,17 +92,27 @@ struct PersonStyle {
     bool sitting = false;
     bool cop = false;      // cap
     bool digger = false;   // simple hostile/friendly digger
+    unsigned seed = 0;     // face/hair/clothes variation (0 = derived from the colours)
 };
 struct PersonModel {
     gfx::MeshSet body;          // torso, head, (sitting legs)
-    gfx::MeshSet legL, legR;    // pivot at hip: local (±0.1, 0.9, 0)
-    gfx::MeshSet armL, armR;    // pivot at shoulder
+    gfx::MeshSet legL, legR;    // upper legs (thigh), pivot at hip: local (±0.1, 0.9, 0)
+    gfx::MeshSet armL, armR;    // upper arms, pivot at shoulder
+    gfx::MeshSet shinL, shinR;  // lower legs + shoes, pivot at knee (offset `knee` from the hip)
+    gfx::MeshSet foreL, foreR;  // forearms + hands, pivot at elbow (offset `elbow` from the shoulder)
     Vector3 hipL{-0.1f, 0.9f, 0}, hipR{0.1f, 0.9f, 0};
     Vector3 shoulderL{-0.25f, 1.5f, 0}, shoulderR{0.25f, 1.5f, 0};
+    Vector3 knee{0, -0.45f, 0}, elbow{0, -0.27f, 0};
     bool hasLegs = true;
     void unload();
 };
 PersonModel buildPerson(const PersonStyle& st);
+// Pose and submit a person. base = world transform of the feet origin (rotation + position).
+// phase: walk cycle (0 = standing), armWave: extra raise of the right arm (radians, 0 = none).
+void animatePerson(const PersonModel& pm, const Matrix& base, float phase, float armWave,
+                   const std::function<void(const gfx::MeshSet&, const Matrix&)>& draw, float walkAmount = -1);
+// Bake a posed person into a builder (static crowds, showcase).
+void appendPerson(MeshBuilder& mb, const PersonStyle& st, float phase = 0);
 
 // ------------------------------------------------------------------ items & furniture (items.cpp, furniture.cpp)
 // Appends the model of an inventory item (Russian name, see game/items.cpp). Returns false if unknown.
@@ -88,6 +120,12 @@ bool item(MeshBuilder& mb, const std::string& name);
 // Gas mask (original mask3): "ГП-5", "ГП-7", "ПДФ-6", "ДП-6М", "ГП-9", "ПМК-3", "РПГ-67"
 void gasMask(MeshBuilder& mb, const std::string& name);
 bool furniture(MeshBuilder& mb, const std::string& name);
+
+// ------------------------------------------------------------------ showcase (showcase.cpp)
+// Line-ups of models for close-up inspection (model viewer / screenshot scene):
+// "cars", "car", "block", "block9", "shop", "garage", "entrance", "people", "items", "hand",
+// "shelter", "shelter2", "props", "trees", "playground", "masks". Returns false if unknown.
+bool showcase(MeshBuilder& mb, const std::string& what);
 
 // ------------------------------------------------------------------ cache (cache.cpp)
 // Builds once and keeps the MeshSet for the program lifetime (until clearCache()).

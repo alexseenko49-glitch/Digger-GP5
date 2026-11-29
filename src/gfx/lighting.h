@@ -10,6 +10,8 @@ struct PointLight {
     Vector3 color{1, 0.9f, 0.7f};   // linear rgb
     float intensity = 1.0f;
     float range = 12.0f;
+    float flicker = -1.0f;          // 0..1 flicker amount; < 0 = auto (some shelter lamps flicker)
+    bool halo = true;               // draw a glow halo / volumetric in-scatter around it
 };
 
 struct SpotLight {
@@ -19,7 +21,13 @@ struct SpotLight {
     float intensity = 2.5f;
     float range = 24.0f;
     float innerCos = 0.95f, outerCos = 0.82f;
+    bool shadow = true;             // flashlight: spot shadow map on high quality
+    bool flare = false;             // draw a lens glow at pos (headlights)
 };
+
+// Colour grading / atmosphere preset. Auto = derived (sky -> Outdoor, black fog -> Shelter,
+// otherwise Interior).
+enum class Grade { Auto, Outdoor, Interior, Shelter };
 
 struct LightEnv {
     // sun / moon (direction points FROM the scene TOWARDS the light)
@@ -41,6 +49,9 @@ struct LightEnv {
     float rain = 0.0f;           // 0..1 rain intensity
     std::vector<PointLight> points;   // renderer picks the nearest kMaxPointLights
     SpotLight flashlight;
+    std::vector<SpotLight> spots;     // extra spots without shadows (car headlights), max 2 used
+    Grade grade = Grade::Auto;
+    // all colours above are authored in sRGB (0..1); the renderer linearises them.
 };
 
 constexpr int kMaxPointLights = 8;

@@ -97,12 +97,14 @@ void Game::spawnDigger(Shelter& S) {
     st.digger = true;
     st.shirt = hex(0x4a5a3a);
     digger.model = mkPerson(st);
+    digger.hp = 4;
     digger.act = world.addInteract(S.zone, boxAt(digger.pos.x, -49.1f, digger.pos.z, 0.7f, 1.8f, 0.6f), "Другой диггер", [this]() {
-        if (digger.hostile) return msg("Диггер молча поворачивается. В руке блеснул нож!");
+        if (digger.hostile) return hitDigger();
         if (digger.gave) return msg("Диггер: «Удачи внизу, братан!»");
         digger.gave = true;
         std::string it = rand01() < 0.5f ? "Аптечка" : "Фильтр";
         inv.add(it);
+        addXp(10, "Знакомство");
         msg("Диггер: «Привет! Давай держаться вместе. Держи: " + it + "»");
     });
     msg(digger.hostile ? "В темноте слышны чужие шаги…" : "В темноте кто-то стоит. Присмотрись.");
@@ -146,11 +148,18 @@ void Game::updateNpcs(float dt) {
         cop.z = rand01() < 0.5f ? -6.5f : 6.5f;
         if (zone == "out" && started) msg("По улице ходит полицейский. Не лазь в убежище при нём!", 4);
     }
-    // hostile digger chases and stabs
+    // hostile digger: notices the player by noise or sight, loses a crouching player in the dark
     if (digger.present && digger.hostile && zone == digger.zone && !busy && !dead) {
         float dx = player.pos.x - digger.pos.x, dz = player.pos.z - digger.pos.z, d = std::hypot(dx, dz);
         digger.cooldown -= dt;
-        if (d < 14 && d > 0.9f) {
+        bool seen = d < (lightWorks() || curZone().lit ? 12.0f : 5.0f) || d < sv.noise * 18;
+        if (!digger.aware && seen) { digger.aware = true; msg("Диггер заметил тебя!"); }
+        if (digger.aware && player.crouch && !lightWorks() && !curZone().lit && d > 6 && sv.noise < 0.2f) {
+            digger.aware = false;
+            msg("Диггер потерял тебя в темноте");
+        }
+        if (digger.aware && d < 18 && d > 0.9f && digger.cooldown < 0.8f) {
+            digger.walk += dt * 8;
             float nx = digger.pos.x + dx / d * 3.4f * dt, nz = digger.pos.z + dz / d * 3.4f * dt;
             if (!world.blocked(zone, nx, digger.pos.z)) digger.pos.x = nx;
             if (!world.blocked(zone, digger.pos.x, nz)) digger.pos.z = nz;
@@ -158,9 +167,8 @@ void Game::updateNpcs(float dt) {
         }
         if (d < 1.4f && digger.cooldown <= 0) {
             digger.cooldown = 1.2f;
-            hp -= 25;
             msg("Диггер ударил тебя ножом!");
-            if (hp <= 0) gameOver("Другой диггер зарезал тебя ножом.");
+            damage(22, "Другой диггер зарезал тебя ножом.", true);
         }
     }
 }

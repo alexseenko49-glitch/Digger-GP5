@@ -11,5 +11,7 @@ class Game;
 std::vector<Rect2> buildCity(Game& g);
 // Shops, hospital, apartment, stairwell.
 void buildInteriors(Game& g);
+// «Объект-17»: grandfather's hidden radio bunker (zone "obj"), story finale (story.cpp).
+void buildVaultZone(Game& g);
 
 }  // namespace game

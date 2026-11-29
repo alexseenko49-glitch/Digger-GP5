@@ -1,6 +1,7 @@
 // Text signs, crate labels, machinery panels (rendered with the Cyrillic UI font).
 #include "tex/texgen.h"
 #include "tex/tex_common.h"
+#include "tex/pbr.h"
 #include "core/assets.h"
 #include "core/i18n.h"
 #include "core/platform.h"
@@ -58,7 +59,11 @@ gfx::MatId crateLabelMaterial(const std::string& title, uint32_t seed) {
     auto it = g_signCache.find(key);
     if (it != g_signCache.end()) return it->second;
     Rng r(seed);
-    Image img = crateWood(256, seed);
+    Surface sf(256);
+    genCrateWood(sf, seed);
+    PbrImages pi = bake(sf, BakeOpts{});
+    Image img = ImageCopy(pi.albedo);
+    pi.unload();
     ImageResize(&img, 512, 256);
     // yellow hazard chevrons top/bottom
     for (int i = 0; i < 512; i += 32) {

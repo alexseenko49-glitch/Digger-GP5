@@ -13,6 +13,7 @@ struct PanelEntry {
     std::string sub;      // subtitle (price, condition...)
     bool highlight = false;
     bool disabled = false;
+    int rarity = -1;      // artifacts: coloured frame + rarity label (items::Rarity)
     std::function<void()> pick;
 };
 

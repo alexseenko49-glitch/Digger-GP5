@@ -21,10 +21,8 @@ gfx::LightEnv Game::buildLightEnv() const {
     float day = std::clamp(s * 1.6f + 0.35f, 0.0f, 1.0f);
     float dusk = 1 - std::min(1.0f, std::fabs(s) * 4);
     // flashlight / headlamp
-    int fc = 3;
-    if (hand == "Фонарик" && inv.cond("Фонарик") < 3) fc = inv.cond("Фонарик");
-    else if (inv.has("Налобник") && inv.cond("Налобник") < 3) fc = inv.cond("Налобник");
-    bool lightOn = fc < 3 && flashOn;
+    int fc = lightCond();
+    bool lightOn = lightWorks();
     if (kind == ZoneKind::Out) {
         Vector3 cD = rgb(0xc9d2d6), cN = rgb(0x070b18), cS = rgb(0xd8855a);
         Vector3 sky = lerp3(lerp3(cN, cD, day), cS, dusk * 0.45f);
@@ -81,8 +79,15 @@ gfx::LightEnv Game::buildLightEnv() const {
         e.flashlight.on = true;
         e.flashlight.pos = Vector3Add(player.pos, Vector3Add(Vector3Scale(f, 0.15f), {0, -0.1f, 0}));
         e.flashlight.dir = f;
-        e.flashlight.intensity = inten[fc] / 2.2f;
-        e.flashlight.range = 26;
+        e.flashlight.intensity = inten[fc] / 2.2f * (1 + 0.22f * prog.upFlash);
+        e.flashlight.range = 26 + 5.0f * prog.upFlash;
+        // weak battery: dimmer beam that flickers
+        if (sv.battery < 20) {
+            float k = 0.45f + 0.55f * sv.battery / 20;
+            float fl = std::sin(gameTime * 23) * std::sin(gameTime * 7.3f + 1.7f);
+            if (fl > 0.82f - (20 - sv.battery) * 0.01f) k *= 0.25f;
+            e.flashlight.intensity *= k;
+        }
         e.flashlight.innerCos = std::cos(0.22f);
         e.flashlight.outerCos = std::cos(0.55f);
     }

@@ -1,6 +1,7 @@
 // Scene submission: current zone's static mesh, props, people, car, held item.
 #include "game/game.h"
 #include "game/items.h"
+#include "game/placeholders.h"
 #include "gfx/renderer.h"
 #include "models/models.h"
 #include "raymath.h"
@@ -25,13 +26,13 @@ void Game::drawPerson(const models::PersonModel& pm, Vector3 pos, float ry, floa
 
 void Game::drawHand() {
     if (hand.empty() || car.driving || seated) return;
-    const gfx::MeshSet* ms = models::itemModel(hand);
+    const gfx::MeshSet* ms = gameItemModel(hand);
     if (!ms) return;
     Vector3 f = player.forward();
     Vector3 right = Vector3Normalize(Vector3CrossProduct(f, {0, 1, 0}));
     Vector3 up = Vector3CrossProduct(right, f);
     Vector3 back = Vector3Negate(f);
-    Vector3 p = player.pos;
+    Vector3 p = player.camera().position;
     Matrix cam = {right.x, up.x, back.x, p.x, right.y, up.y, back.y, p.y, right.z, up.z, back.z, p.z, 0, 0, 0, 1};
     float mv = player.moveAmount;
     float ph = gameTime * (5 + mv * 3.5f);
@@ -43,6 +44,13 @@ void Game::drawHand() {
     else if (hand == "Гаечный ключ") local = MatrixMultiply(MatrixRotateX(-1.2f), MatrixRotateY(0.5f));
     else local = MatrixMultiply(MatrixTranslate(0, -0.1f, 0), MatrixRotateY(0.5f));
     local = MatrixMultiply(local, MatrixRotateZ(std::sin(ph * 0.5f) * (0.012f + 0.04f * mv)));
+    if (swingT > 0) {   // melee swing: chop down and forward
+        float k = swingT / 0.35f, arc = std::sin(k * PI);
+        local = MatrixMultiply(local, MatrixRotateX(-arc * 1.1f));
+        off.z -= arc * 0.18f;
+        off.y += arc * 0.06f;
+        off.x -= arc * 0.08f;
+    }
     local = MatrixMultiply(local, MatrixTranslate(off.x, off.y, off.z));
     gfx::renderer().draw(*ms, MatrixMultiply(local, cam));
 }
@@ -82,8 +90,19 @@ void Game::drawWorld() {
     }
     if (digger.present && digger.zone == zone && digger.model) {
         float ry = std::atan2(player.pos.x - digger.pos.x, player.pos.z - digger.pos.z);
-        drawPerson(*digger.model, digger.pos, ry, digger.hostile ? gameTime * 8 : 0, 0);
+        drawPerson(*digger.model, digger.pos, ry, digger.hostile ? digger.walk : 0, digger.hostile && digger.cooldown > 0.9f ? 1.6f : 0);
     }
+    // rats (placeholder mesh until the Models agent adds one)
+    if (inShelter())
+        for (auto& rt : rats) {
+            if (rt.state == RatState::Dead && rt.deadT > 25) continue;
+            float sc = rt.big ? 1.6f : 1.0f;
+            float bob = rt.state == RatState::Dead ? 0 : std::fabs(std::sin(rt.anim)) * 0.03f;
+            Matrix m = MatrixMultiply(MatrixScale(sc, sc, sc), MatrixRotateY(rt.yaw));
+            if (rt.state == RatState::Dead) m = MatrixMultiply(MatrixRotateZ(PI / 2), m);
+            m = MatrixMultiply(m, MatrixTranslate(rt.pos.x, rt.pos.y + bob + (rt.state == RatState::Dead ? 0.1f * sc : 0), rt.pos.z));
+            r.draw(ratMesh(rt.big), m);
+        }
     if (!menuView) drawHand();
     r.endScene();
     zone = keepZone;

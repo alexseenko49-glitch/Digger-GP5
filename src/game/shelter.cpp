@@ -8,6 +8,7 @@
 #include "game/items.h"
 #include "game/zone_builder.h"
 #include "gfx/weather.h"
+#include "core/sfx.h"
 #include "models/models.h"
 #include "raymath.h"
 #include "tex/texgen.h"
@@ -37,22 +38,43 @@ static unsigned floorColor(const std::string& t) {
     return it == F.end() ? 0x33302c : it->second;
 }
 
-// Loot table of the original lt(): one-shot search spots
+// Loot table of the original lt(): one-shot search spots. Extended with artifacts (rarity by
+// shelter tier and the «Барахольщик» perk), batteries, bandages and anti-radiation pills.
 void Game::shelterLoot(const std::string& hint) {
     if (full()) return;
-    float q = rand01();
+    Shelter* S = curShelter();
+    int tier = S ? S->tier : 0;
+    if (S) S->searched++;
+    stat("searched");
+    addXp(4);
+    float luck = hasPerk("scavenger") ? 1.6f : 1.0f;
     bool rich = hint.find("Верстак") != std::string::npos || hint.find("Ящик") != std::string::npos;
-    if (q < 0.015f && inv.bag.level < 3) {
-        inv.bag = {inv.bag.level + 1, rand01() < 0.5f ? 0 : 1 + randInt(0, 1)};
-        msg("Нашёл рюкзак: " + std::string(items::bags()[inv.bag.level].name) + " (" + items::conditionLabel("Рюкзак", inv.bag.cond) + ")");
-    } else if (q < 0.03f) { give("Счётчик радиации", true); msg("Нашёл счётчик радиации!"); }
-    else if (q < 0.07f) { give("Фонарик", true); msg("Нашёл фонарик!"); }
-    else if (q < 0.12f) { give("Гаечный ключ"); msg("Нашёл гаечный ключ"); }
-    else if (q < 0.2f) { addItem("Аптечка"); msg("Нашёл аптечку"); }
-    else if (q < (rich ? 0.5f : 0.4f)) { std::string m = pick(items::materialPool()); addItem(m); msg("Нашёл материал: " + m); }
-    else if (q < 0.6f) { std::string f = pick(items::foodNames()); addItem(f); msg("Нашёл: " + f); }
-    else if (q < 0.78f) { int m = 5 + randInt(0, 29); money += m; msg("Нашёл " + std::to_string(m) + " грн"); }
-    else msg("Пусто: пыль и мусор");
+    if (rand01() < (0.07f + tier * 0.03f) * luck * (rich ? 1.4f : 1.0f)) {
+        std::string a = items::rollArtifact(rand01(), tier, luck);
+        addItem(a);
+        int r = items::rarity(a);
+        msg("Находка! " + a + " · " + items::rarityName(r));
+        if (r >= items::Rare) fx.shake = std::max(fx.shake, 0.05f);
+        return;
+    }
+    for (int attempt = 0; attempt < (hasPerk("scavenger") ? 2 : 1); attempt++) {
+        float q = rand01();
+        if (q < 0.015f && inv.bag.level < 3) {
+            inv.bag = {inv.bag.level + 1, rand01() < 0.5f ? 0 : 1 + randInt(0, 1)};
+            msg("Нашёл рюкзак: " + std::string(items::bags()[inv.bag.level].name) + " (" + items::conditionLabel("Рюкзак", inv.bag.cond) + ")");
+        } else if (q < 0.03f && !inv.has("Счётчик радиации")) { give("Счётчик радиации"); msg("Нашёл счётчик радиации!"); }
+        else if (q < 0.06f && !inv.has("Фонарик")) { give("Фонарик", true); msg("Нашёл фонарик!"); }
+        else if (q < 0.09f && !inv.has("Гаечный ключ")) { give("Гаечный ключ"); msg("Нашёл гаечный ключ"); }
+        else if (q < 0.15f) { addItem("Аптечка"); msg("Нашёл аптечку"); }
+        else if (q < 0.23f) { addItem("Батарейки"); msg("Нашёл батарейки"); }
+        else if (q < 0.29f) { addItem("Бинт"); msg("Нашёл бинт"); }
+        else if (q < 0.32f + tier * 0.02f) { addItem("Антирад"); msg("Нашёл антирад"); }
+        else if (q < (rich ? 0.56f : 0.46f)) { std::string m = pick(items::materialPool()); addItem(m); msg("Нашёл материал: " + m); }
+        else if (q < 0.64f) { std::string f = pick(items::foodNames()); addItem(f); msg("Нашёл: " + f); }
+        else if (q < 0.8f) { int m = 5 + randInt(0, 29) + tier * 5; money += m; core::sfx::play(core::sfx::Id::Coin, 0.6f); msg("Нашёл " + std::to_string(m) + " грн"); }
+        else { msg("Пусто: пыль и мусор"); continue; }
+        break;
+    }
 }
 
 namespace {
@@ -85,11 +107,15 @@ struct ShelterGen {
     void lootSpot(const BoundingBox& b, const std::string& hint) {
         auto used = std::make_shared<bool>(false);
         Game* gp = &g;
-        B.ac(b, hint, [gp, used, hint]() {
+        bool bench = hint.find("Верстак") != std::string::npos;
+        auto id = std::make_shared<int>(-1);
+        *id = B.ac(b, hint, [gp, used, hint, bench, id]() {
+            if (*used && bench) return gp->openWorkbench();
             if (*used) return gp->msg("Уже обыскано");
             if (gp->inv.isFull()) { gp->full(); return; }
             *used = true;
             gp->shelterLoot(hint);
+            if (Interactable* a = gp->world.interact(*id)) a->hint = bench ? "Верстак: работать (крафт)" : "Обыскано";
         });
     }
     void crate(float x, float y, float z, std::vector<std::string> L) {
@@ -120,6 +146,10 @@ struct ShelterGen {
         *lidAct = B.ac(boxAt(x, y + 0.3f, z, 1.4f, 0.5f, 0.8f), "Ящик ПРОТИВОГАЗЫ: открыть", [gp, lidId, contents, x, y, z, zoneId, lidAct]() {
             gp->world.removeInteract(*lidAct);
             if (Prop* p = gp->world.prop(lidId)) p->lidTarget = -1.9f;
+            gp->stat("crates");
+            gp->addXp(10, "Ящик");
+            gp->sv.noise = std::max(gp->sv.noise, 0.5f);
+            core::sfx::play(core::sfx::Id::Door, 0.4f, 1.6f);
             for (size_t i = 0; i < contents.size(); i++) {
                 int pid = contents[i].first;
                 std::string n = contents[i].second;
@@ -131,6 +161,7 @@ struct ShelterGen {
                     gp->world.removeProp(pid);
                     gp->world.removeInteract(*self);
                     gp->addItem(n);
+                    if (items::isMask(n)) { gp->stat("masks"); gp->contractEvent(ContractKind::Masks); }
                     gp->msg("Взято: " + n);
                 });
             }
@@ -208,6 +239,9 @@ void Game::generateShelters(unsigned) {
                                     if (Prop* p = gp->world.prop(s.barProps[k])) if (p->fallT < 0) p->fallT = 0;
                                 }
                                 s.bars = 0;
+                                gp->stat("crowbar");
+                                core::sfx::play(core::sfx::Id::Door, 0.8f);
+                                gp->addXp(5);
                                 return gp->msg("Ломом решётку сорвало целиком! Присядь и залезай в люк");
                             }
                             if (!gp->inv.has("Гаечный ключ")) return gp->msg("Нужен гаечный ключ — купи в БТА");
@@ -216,6 +250,8 @@ void Game::generateShelters(unsigned) {
                             gp->world.removeInteract(s.barActs[b]);
                             if (Prop* p = gp->world.prop(s.barProps[b])) p->fallT = 0;
                             s.bars--;
+                            gp->stat("bars");
+                            core::sfx::play(core::sfx::Id::Hit, 0.4f, 1.5f);
                             gp->wearItem("Гаечный ключ", 0.12f);
                             gp->msg(s.bars ? "Прут отвалился. Осталось: " + std::to_string(s.bars) : std::string("Решётка снята! Присядь и залезай в люк"));
                         });
@@ -278,6 +314,7 @@ void Game::generateShelters(unsigned) {
 
                 std::vector<std::string> maskKinds;
                 for (auto& [n, p] : items::maskPrices()) maskKinds.push_back(n);
+                for (auto& q : rooms) SH.rooms.push_back({q.xa, q.xb, q.za, q.zb, q.t, q.sd});
                 for (auto& q : rooms) {
                     const char sd = q.sd;
                     const float xa = q.xa, xb = q.xb, za = q.za, zb = q.zb, zw = q.zw, dx = q.dx, wd = q.wd, rd = q.rd;
@@ -311,10 +348,15 @@ void Game::generateShelters(unsigned) {
                             if (gp->rand01() < 0.3f) {
                                 for (int k = 0; k < 3; k++) gp->inv.add("Фильтр");
                                 gp->msg("Вентиль выдержал! ФВУ запустилась, в ней лежали 3 фильтра");
-                            } else if (!gp->worn.empty() && gp->cond(gp->worn) < 3) {
+                                gp->addXp(25, "ФВУ");
+                            } else if (gp->maskProtects()) {
                                 gp->wearItem(gp->worn, 0.7f);
-                                gp->msg("Вентиль сгнил, пошёл пар! Противогаз тебя спас");
-                            } else gp->gameOver("Вентиль оказался гнилым. Пошёл пар, и ты не успел выбраться.");
+                                gp->sv.filter = std::max(0.0f, gp->sv.filter - 35);
+                                gp->msg("Вентиль сгнил, пошёл пар! Противогаз тебя спас (фильтр −35%)");
+                            } else {
+                                gp->msg("Вентиль сгнил, пошёл едкий пар! Надо было надеть противогаз", 4);
+                                gp->damage(45, "Вентиль оказался гнилым. Пошёл пар, и ты не успел выбраться.");
+                            }
                         });
                         float gx = X(wd - 1.7f), gz = Zv(3.2f);
                         B.mb.push();
@@ -327,7 +369,14 @@ void Game::generateShelters(unsigned) {
                         B.ac(boxAt(lx, UY + 0.9f, gz, 0.3f, 0.5f, 0.5f), "Генератор: запустить", [gp, si]() {
                             Shelter& s = gp->shelters[si];
                             if (s.generator) return gp->msg(s.generator == 1 ? "Генератор уже работает" : "Генератор сломан");
-                            if (gp->rand01() < 0.3f) { s.generator = 1; gp->msg("Генератор заработал! Включи свет выключателем в технической комнате"); }
+                            core::sfx::play(core::sfx::Id::Door, 0.6f, 0.7f);
+                            gp->sv.noise = std::max(gp->sv.noise, 1.0f);
+                            if (gp->rand01() < (gp->hasPerk("electric") ? 0.6f : 0.3f)) {
+                                s.generator = 1;
+                                gp->stat("generators");
+                                gp->addXp(20, "Генератор");
+                                gp->msg("Генератор заработал! Включи свет выключателем в технической комнате");
+                            }
                             else { s.generator = 2; gp->msg("Генератор заискрил и сломался. Света не будет"); }
                         });
                         BoundingBox sw = G.Bq(0.1f, 0.4f, 0.3f, 0xdddddd, X(0.3f), 1.2f, Zv(rd - 2.2f), false, M(Mat::Plain));
@@ -586,14 +635,19 @@ void Game::arrive(int dir) {
         weld.timer = rand01() < 0.05f ? 20 + rand01() * 40 : -1;
         player.place(S.x, UY, S.z + 1.5f, 0);
         busy = false;
-        if (rand01() < 0.05f) spawnDigger(S);
+        msg(lightWorks() ? "Темно. Свети фонариком на то, что ищешь" : "Темно. Без фонарика почти ничего не видно");
+        spawnRats(S);
+        if (rand01() < 0.03f + S.tier * 0.05f) spawnDigger(S);
+        onShelterEntered(S);
         storyEnterShelter(S);
-        msg(hand == "Фонарик" ? "Темно. Свети фонариком на то, что ищешь" : "Темно. Без фонарика почти ничего не видно");
     } else {
         zone = "out";
         weld = {};
         weld.timer = -1;
         killDigger();
+        clearRats();
+        stat("trips");
+        addXp(10, "Вылазка");
         player.place(S.x, 0, S.z + 6.5f, 0);
         if (cop.on && std::hypot(S.x - cop.x, S.z - cop.z) < 30) {
             gameOver("Полицейский увидел, как ты лазишь в убежище, и арестовал тебя.");

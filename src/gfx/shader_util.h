@@ -11,5 +11,9 @@ namespace gfx {
 
 std::string glslPrefix(bool fragment);
 Shader loadShader(const char* vsBody, const char* fsBody, const char* debugName);
+// `defines` (e.g. "#define QUALITY 2\n") and `common` are inserted after the prefix, before the
+// body, in both stages (common only in the fragment stage).
+Shader loadShaderEx(const std::string& vsBody, const std::string& fsBody, const std::string& defines,
+                    const std::string& fsCommon, const char* debugName);
 
 }  // namespace gfx

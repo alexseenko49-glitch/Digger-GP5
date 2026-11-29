@@ -19,6 +19,7 @@ class Inventory {
 public:
     std::vector<InvItem> items;
     Bag bag;
+    int extra = 0;                                 // extra slots from workbench upgrades
 
     bool has(const std::string& n) const { return indexOf(n) >= 0; }
     int indexOf(const std::string& n) const;

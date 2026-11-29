@@ -1,6 +1,8 @@
 #include "game/ui/panel.h"
 #include "game/ui/widgets.h"
 #include "game/ui/icons.h"
+#include "game/items.h"
+#include "models/mesh_builder.h"
 #include "core/assets.h"
 #include "core/input.h"
 #include <algorithm>
@@ -70,6 +72,12 @@ bool PanelUI::draw() {
         Color bg = e.disabled ? Color{40, 36, 32, 230} : e.highlight ? Color{70, 56, 24, 255} : down ? T.panel2 : Color{44, 36, 28, 255};
         DrawRectangleRounded(t, 0.12f, 6, bg);
         DrawRectangleRoundedLinesEx(t, 0.12f, 6, 1.5f * s, e.highlight ? T.accent : Color{255, 255, 255, 30});
+        int rar = e.rarity >= 0 ? e.rarity : items::rarity(e.item);
+        if (rar >= 0) {
+            Color rc = models::hex(items::rarityColor(rar));
+            DrawRectangleRoundedLinesEx(t, 0.12f, 6, 3 * s, Color{rc.r, rc.g, rc.b, 200});
+            DrawRectangleRounded({t.x + 8 * s, t.y + 8 * s, 10 * s, 10 * s}, 0.5f, 4, rc);
+        }
         float ic = t.height * 0.5f;
         drawItemIcon(e.item, {t.x + (t.width - ic) / 2, t.y + 8 * s, ic, ic});
         core::drawTextCentered(e.title.empty() ? e.item : e.title, {t.x + 4 * s, t.y + ic + 10 * s, t.width - 8 * s, 26 * s}, 19 * s, e.disabled ? T.dim : T.text, true);
