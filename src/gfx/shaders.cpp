@@ -86,6 +86,8 @@ uniform sampler2D texNormal;    // tangent-space normal
 uniform sampler2DShadow texShadow;
 uniform sampler2D texEnv;       // equirect sky / ambient environment
 uniform sampler2DShadow texSpotShadow;
+uniform sampler2D texMacro;     // world-space anti-tiling noise
+uniform vec4 uMacro;            // strength, -, -, -
 uniform vec4 colDiffuse;
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
@@ -233,6 +235,21 @@ void main() {
         float rough = mix(uPbr.x, orm.g, uPbr.z);
         float metal = mix(uPbr.y, orm.b, uPbr.z);
         float ao = mix(1.0, orm.r, uMat.w);
+        // anti-tiling: low-frequency world-space variation of albedo / roughness
+        if (uMacro.x > 0.0) {
+            vec3 an = abs(Ng);
+            vec2 wuv = an.y > 0.7 ? vPos.xz : (an.x > an.z ? vPos.zy : vPos.xy);
+            vec4 m1 = texture(texMacro, wuv * 0.043);
+#if QUALITY > 0
+            vec4 m2 = texture(texMacro, wuv * 0.137 + 0.37);
+            float v = m1.r * 0.6 + m2.g * 0.4;
+#else
+            float v = m1.r;
+#endif
+            float k = uMacro.x;
+            albedo *= (1.0 + (v - 0.5) * 0.4 * k) * mix(vec3(1.0), vec3(1.05, 1.0, 0.93), (m1.a - 0.5) * k);
+            rough = clamp(rough + (m1.b - 0.5) * 0.16 * k, 0.03, 1.0);
+        }
         // rain: wet darkening, glossy film and puddles on flat surfaces
         if (uFlags.z > 0.5 && uEnv.z > 0.0) {
             float up = smoothstep(0.6, 0.95, Ng.y);
@@ -300,7 +317,11 @@ void main() {
             if (uEmis.w < 1.5) col = vec3(sunShadow(vPos, Ng, dist));
             else if (uEmis.w < 2.5) col = N * 0.5 + 0.5;
             else if (uEmis.w < 3.5) col = vec3(rough, metal, ao);
-            else col = spAmb * 4.0;
+            else if (uEmis.w < 4.5) col = spAmb * 4.0;
+            else if (uEmis.w < 5.5) col = albedo;
+            else if (uEmis.w < 6.5) col = vec3(metal);
+            else if (uEmis.w < 7.5) col = vec3(ao);
+            else col = vec3(orm.rgb);
             finalColor = encHdr(col, 1.0);
             return;
         }

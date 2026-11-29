@@ -94,6 +94,7 @@ void tree(MeshBuilder& mb, float s, unsigned seed) {
         Color lc = shade(hex(leaf[species][i % 3]), r.range(1.0f, 1.25f));
         blob(mb, c, rad, lc, seed * 7 + (unsigned)i, 4, 8, species == 0 ? 0.34f : 0.3f);
         // a smaller satellite clump breaks up the silhouette
+        if (i % 2) continue;
         float a = r.range(0, 6.28f);
         Vector3 c2 = {c.x + cosf(a) * rr * 0.75f, c.y + rr * r.range(-0.1f, 0.45f), c.z + sinf(a) * rr * 0.75f};
         blob(mb, c2, Vector3Scale(rad, 0.55f), shade(lc, 1.08f), seed * 13 + (unsigned)i, 3, 6, 0.3f);

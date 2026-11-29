@@ -24,7 +24,7 @@ std::vector<Rect2> buildCity(Game& g) {
 
     // ---- ground, road, sidewalks, curbs
     mb.mat(Mat::Grass);
-    mb.box({0, -0.05f, 0}, {400, 0.1f, 400}, WHITE);
+    mb.box({0, -0.05f, 0}, {820, 0.1f, 820}, WHITE);   // extends under the distant skyline (r 300..320)
     mb.mat(Mat::Asphalt);
     mb.box({0, 0.01f, 0}, {400, 0.1f, 9}, WHITE);
     mb.mat(Mat::Sidewalk);

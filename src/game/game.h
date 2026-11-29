@@ -363,7 +363,8 @@ public:
     void discoverShelter(int i, bool quiet = false);
     void onShelterEntered(Shelter& s);
     int sellBonus(int price) const;             // «Торгаш» perk
-    void buildExtras();                         // notice board, collector NPC, vault door (after hazards)
+    void buildExtras();
+    void placeDecals();                         // graffiti / posters / leaks (decals.cpp)                         // notice board, collector NPC, vault door (after hazards)
     void updateProgress(float dt);              // discovery, day change, achievements, tips
     // ---- story finale (story.cpp)
     std::string vaultCode() const;              // 4 digits, one per note 2..5

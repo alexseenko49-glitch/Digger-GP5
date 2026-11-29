@@ -174,6 +174,12 @@ void Game::setupScene(const std::string& scene, const std::string& time) {
         zone = "obj";
         player.place(416.5f, -50, 421.5f, 0);
         player.lookAt({420, -49.0f, 416.3f});
+    } else if (scene == "garages") {   // decals: graffiti on the backs of the garages / a block end wall
+        tpNow("out", 70, -60.5f, PI);
+        player.lookAt({72, 1.3f, -54});
+    } else if (scene == "blockend") {
+        tpNow("out", -60.5f, -29.5f, 0);
+        player.lookAt({-54, 0.9f, -31.7f});
     } else if (scene == "levelup") {
         Shelter& S = shelters[0];
         give("Фонарик", true);

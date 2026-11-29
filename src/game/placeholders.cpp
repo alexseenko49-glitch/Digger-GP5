@@ -27,48 +27,11 @@ static gfx::MatId gasMaterial() {
 }
 
 const gfx::MeshSet& ratMesh(bool big) {
-    return models::cached(big ? "game_rat_big" : "game_rat", [big](MeshBuilder& mb) {
-        Color fur = big ? hex(0x3a302a) : hex(0x5a4c40), pink = hex(0xc89088);
-        mb.mat(Mat::Fabric);
-        mb.push();
-        mb.translate(0, 0.1f, 0);
-        mb.scale(0.11f, 0.09f, 0.22f);
-        mb.sphere({0, 0, 0}, 1, fur, 6, 10);
-        mb.pop();
-        mb.push();
-        mb.translate(0, 0.12f, 0.2f);
-        mb.scale(0.065f, 0.06f, 0.1f);
-        mb.sphere({0, 0, 0}, 1, fur, 6, 8);
-        mb.pop();
-        mb.mat(Mat::Plain);
-        for (int s : {-1, 1}) {
-            mb.sphere({s * 0.045f, 0.18f, 0.17f}, 0.028f, pink, 4, 6);
-            mb.sphere({s * 0.03f, 0.145f, 0.27f}, 0.012f, big ? hex(0xff3020) : hex(0x101010), 3, 5);
-        }
-        mb.sphere({0, 0.11f, 0.3f}, 0.014f, pink, 3, 5);
-        mb.tube({{0, 0.08f, -0.2f}, {0.03f, 0.05f, -0.32f}, {-0.02f, 0.03f, -0.45f}, {0.04f, 0.02f, -0.55f}}, 0.012f, pink, 5);
-        for (int s : {-1, 1})
-            for (float z : {-0.1f, 0.1f}) mb.box({s * 0.07f, 0.025f, z}, {0.03f, 0.05f, 0.04f}, pink);
-    });
+    return models::cached(big ? "game_rat_big" : "game_rat", [big](MeshBuilder& mb) { models::rat(mb, big); });
 }
 
 const gfx::MeshSet& radBarrelMesh() {
-    return models::cached("game_rad_barrel", [](MeshBuilder& mb) {
-        models::barrel(mb, hex(0xc8a818));
-        // black trefoil-ish marks: three wedges around a hub on the front
-        mb.mat(Mat::Plain);
-        for (int k = 0; k < 3; k++) {
-            mb.push();
-            mb.translate(0, 0.55f, 0.36f);
-            mb.rotateZ(k * 2.0944f);
-            mb.box({0, 0.1f, 0}, {0.1f, 0.12f, 0.02f}, hex(0x111111));
-            mb.pop();
-        }
-        mb.box({0, 0.55f, 0.365f}, {0.05f, 0.05f, 0.02f}, hex(0x111111));
-        // glowing puddle
-        mb.mat(gasMaterial());
-        mb.cylinder({0.5f, 0.01f, 0.4f}, 0.7f, 0.7f, 0.02f, Color{120, 255, 80, 90}, 16);
-    });
+    return models::cached("game_rad_barrel", [](MeshBuilder& mb) { models::radBarrel(mb); });
 }
 
 const gfx::MeshSet& gasCloudMesh(float w, float h, float d) {
@@ -86,24 +49,11 @@ const gfx::MeshSet& gasCloudMesh(float w, float h, float d) {
 const gfx::MeshSet& floodMesh(float w, float d) {
     char key[64];
     snprintf(key, sizeof key, "game_flood_%.1f_%.1f", w, d);
-    return models::cached(key, [w, d](MeshBuilder& mb) {
-        mb.mat(Mat::Water);
-        mb.box({0, 0, 0}, {w, 0.04f, d}, hex(0x1c2a30));
-    });
+    return models::cached(key, [w, d](MeshBuilder& mb) { models::floodWater(mb, w, d); });
 }
 
 const gfx::MeshSet& noticeBoardMesh() {
-    return models::cached("game_notice_board", [](MeshBuilder& mb) {
-        mb.mat(Mat::Wood);
-        mb.box({0, 0, 0}, {1.6f, 1.0f, 0.06f}, hex(0x7a5a3a));
-        mb.mat(Mat::Plain);
-        const unsigned papers[6] = {0xf0ead8, 0xe8e0c0, 0xf4f0e8, 0xe0d8b0, 0xf0e8d0, 0xd8e4f0};
-        for (int k = 0; k < 6; k++) {
-            float x = -0.55f + (k % 3) * 0.55f, y = (k < 3 ? 0.22f : -0.22f);
-            mb.box({x, y, 0.035f}, {0.36f, 0.34f, 0.01f}, hex(papers[k]));
-            mb.box({x, y + 0.12f, 0.042f}, {0.04f, 0.04f, 0.01f}, hex(k % 2 ? 0xc03020 : 0x2050c0));
-        }
-    });
+    return models::cached("game_notice_board", [](MeshBuilder& mb) { models::noticeBoard(mb); });
 }
 
 static bool placeholderItem(MeshBuilder& mb, const std::string& n) {

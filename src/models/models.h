@@ -80,6 +80,12 @@ void gasMaskOnHook(MeshBuilder& mb, unsigned seed); // a ГП-5 hanging from a w
 void militaryCrate(MeshBuilder& mb, unsigned seed); // closed green ammo-style crate 0.9 x 0.4 x 0.5
 void hatch(MeshBuilder& mb, bool open);             // round floor/shaft hatch with wheel, 1.1 m, on the ground
 
+// ------------------------------------------------------------------ creatures & hazards (items_tools.cpp)
+void rat(MeshBuilder& mb, bool big);                // ~0.6 m incl. tail, nose +Z, feet at y = 0 ("rat king" when big)
+void radBarrel(MeshBuilder& mb);                    // yellow drum with trefoil + glowing puddle
+void floodWater(MeshBuilder& mb, float w, float d); // dark water slab (centre at origin) with debris
+void noticeBoard(MeshBuilder& mb);                  // 1.6 x 1.0 board, centre at origin, front +Z
+
 // ------------------------------------------------------------------ people (people.cpp)
 // Articulated humanoid. Parts are separate meshes with pivots so gameplay can animate them:
 //   body (pelvis+torso+head), upper legs at hipL/R, lower legs at kneeL/R (relative to the upper
@@ -117,7 +123,10 @@ void animatePerson(const PersonModel& pm, const Matrix& base, float phase, float
 void appendPerson(MeshBuilder& mb, const PersonStyle& st, float phase = 0);
 
 // ------------------------------------------------------------------ items & furniture (items.cpp, furniture.cpp)
-// Appends the model of an inventory item (Russian name, see game/items.cpp). Returns false if unknown.
+// Appends the model of an inventory item (Russian name, see game/items.cpp; also the survival /
+// artifact items: Батарейки, Бинт, Антирад, Значок ГО, Золотой значок ГО, Талоны на еду,
+// Советская открытка, Армейская фляга, Плакат ГО, Фонарь «Жучок», Медаль «За отвагу»,
+// Кассета с эфиром, Полевой телефон, Карта тоннелей, Дозиметр ДП-5). Returns false if unknown.
 bool item(MeshBuilder& mb, const std::string& name);
 // Gas mask (original mask3): "ГП-5", "ГП-7", "ПДФ-6", "ДП-6М", "ГП-9", "ПМК-3", "РПГ-67"
 void gasMask(MeshBuilder& mb, const std::string& name);

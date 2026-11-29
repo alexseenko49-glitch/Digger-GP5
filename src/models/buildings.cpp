@@ -97,7 +97,7 @@ void windowUnit(MeshBuilder& mb, const Hole& h, gfx::MatId wallMat, Color wallCo
 
 Color glassColor(Rng& r, bool lit) {
     static const unsigned dark[5] = {0x26323c, 0x2e3a40, 0x3a3630, 0x303c34, 0x22282e};
-    static const unsigned warm[6] = {0x9a7448, 0xa08868, 0xa06a3a, 0x8a909a, 0xa0825a, 0x7a849a};   // curtains by day, glow at night
+    static const unsigned warm[6] = {0x6a5038, 0x746452, 0x6e4a2e, 0x5e6470, 0x6e5840, 0x565c6c};   // curtains by day, glow at night
     return hex(lit ? warm[r.i(0, 5)] : dark[r.i(0, 4)]);
 }
 
@@ -316,7 +316,7 @@ void panelBlock(MeshBuilder& mb, float w, float h, float d, Color wall, bool ent
                 if (f >= 1) {
                     float y0 = plinth + f * fh - 1.4f + 1.15f;
                     Hole hw = {cx - 0.6f, cx + 0.6f, y0, y0 + 1.15f};
-                    WinStyle s; s.type = 1; s.frame = hex(0xd8d4c8); s.lit = true; s.glass = hex(0x8a9a80);
+                    WinStyle s; s.type = 1; s.frame = hex(0xd8d4c8); s.lit = true; s.glass = hex(0x5a6656);
                     wins.push_back({hw, s});
                     holes.push_back(hw);
                 }
@@ -495,13 +495,13 @@ void shopBuilding(MeshBuilder& mb, const std::string& name, Color body, Color aw
     mb.push(); mb.translate(0, 0, fz);
     wallWithHoles(mb, -W / 2, W / 2, 0.9f, H, holes, body);
     mb.pop();
-    mb.box({0, H / 2 + 0.45f, -0.01f}, {W, H - 0.9f, D - 0.02f}, body);   // sides/back (front face hidden behind the wall)
+    mb.boxFaces({0, H / 2 + 0.45f, -0.01f}, {W, H - 0.9f, D - 0.02f}, 1 | 2 | 32, body);   // sides/back (front face hidden behind the wall)
     // tiled plinth band
     mb.mat(Mat::WallTiles);
     for (auto [x0, x1] : {std::pair{-W / 2 - 0.05f, -1.2f}, {1.2f, W / 2 + 0.05f}})
         mb.box({(x0 + x1) / 2, 0.45f, fz + 0.03f}, {x1 - x0, 0.9f, 0.1f}, hex(0x8a8070));
     mb.mat(Mat::Concrete);
-    mb.box({0, 0.45f, 0}, {W + 0.1f, 0.9f, D - 0.1f}, hex(0x77736a));
+    mb.boxFaces({0, 0.45f, 0}, {W + 0.1f, 0.9f, D - 0.1f}, 1 | 2 | 32, hex(0x77736a));
     // cornice + roof
     mb.bevelBox({0, H + 0.2f, 0}, {W + 0.6f, 0.4f, D + 0.6f}, 0.05f, hex(0x3a3834));
     mb.mat(Mat::Roof);

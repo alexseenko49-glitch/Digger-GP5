@@ -134,7 +134,7 @@ private:
     bool sceneReady_ = false;
     bool ldrOut_ = false;
     // cached per-draw uniform locations (lit)
-    int uMat_ = -1, uPbr_ = -1, uFlags_ = -1;
+    int uMat_ = -1, uPbr_ = -1, uFlags_ = -1, uMacro_ = -1;
 };
 
 Renderer& renderer();

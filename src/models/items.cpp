@@ -6,6 +6,13 @@
 namespace models {
 using gfx::Mat;
 
+void wrenchModel(MeshBuilder& mb);
+void flashlightModel(MeshBuilder& mb);
+void crowbarModel(MeshBuilder& mb);
+void hammerModel(MeshBuilder& mb);
+void headlampModel(MeshBuilder& mb);
+bool extraItem(MeshBuilder& mb, const std::string& n);
+
 struct MaskColors { unsigned rubber, can, metal; };
 static const std::map<std::string, MaskColors> kMaskColors = {
     {"ГП-5", {0xb06a10, 0x336600, 0x888888}},  {"ПДФ-6", {0x3a2408, 0x9a6b20, 0xdddddd}},
@@ -133,20 +140,9 @@ bool item(MeshBuilder& mb, const std::string& n) {
         mb.box({0, 0.375f, 0}, {0.27f, 0.03f, 0.075f}, hex(0xa82a1c));
         mb.box({0, 0.2f, 0.034f}, {0.17f, 0.17f, 0.01f}, hex(0xffd23a));
     } else if (n == "Гаечный ключ") {
-        mb.mat(Mat::PaintedMetal);
-        mb.box({0, 0.012f, 0}, {0.035f, 0.016f, 0.3f}, hex(0xc8ccd0));
-        for (float z : {-0.17f, 0.17f}) {
-            mb.box({0, 0.012f, z}, {0.09f, 0.016f, 0.06f}, hex(0xc8ccd0));
-            mb.box({0, 0.013f, z + (z > 0 ? 0.02f : -0.02f)}, {0.034f, 0.018f, 0.04f}, hex(0x222222));
-        }
+        wrenchModel(mb);
     } else if (n == "Фонарик") {
-        mb.push(); mb.translate(0, 0.056f, 0); mb.rotateX(PIh);
-        mb.mat(Mat::PaintedMetal);
-        mb.cylinder({0, 0.04f, 0}, 0.03f, 0.03f, 0.14f, hex(0xe0a820), 14);
-        mb.cylinder({0, -0.065f, 0}, 0.052f, 0.032f, 0.07f, hex(0x2a2a2e), 16);
-        mb.mat(Mat::Emissive);
-        mb.cylinder({0, -0.102f, 0}, 0.046f, 0.046f, 0.006f, hex(0xfff2b8), 16);
-        mb.pop();
+        flashlightModel(mb);
     } else if (n == "Фильтр") {
         mb.mat(Mat::PaintedMetal);
         mb.cylinder({0, 0.085f, 0}, 0.085f, 0.085f, 0.17f, hex(0x3d5a3a), 18);
@@ -160,19 +156,9 @@ bool item(MeshBuilder& mb, const std::string& n) {
         mb.box({0, 0.1f, 0.072f}, {0.05f, 0.14f, 0.012f}, hex(0xcc2222));
         mb.box({0, 0.21f, 0}, {0.12f, 0.02f, 0.03f}, hex(0x444444));
     } else if (n == "Молоток") {
-        mb.push(); mb.translate(0, 0.03f, 0); mb.rotateZ(PIh);
-        mb.mat(Mat::Wood);
-        mb.cylinder({0, 0, 0}, 0.018f, 0.018f, 0.32f, hex(0x8a5a2a), 8);
-        mb.pop();
-        mb.mat(Mat::PaintedMetal);
-        mb.box({0.15f, 0.05f, 0}, {0.07f, 0.1f, 0.07f}, hex(0x8a8a8e));
+        hammerModel(mb);
     } else if (n == "Лом") {
-        mb.push(); mb.translate(0, 0.03f, 0); mb.rotateZ(PIh);
-        mb.mat(Mat::RustMetal);
-        mb.cylinder({0, 0, 0}, 0.02f, 0.02f, 0.7f, hex(0x5c5c60), 8);
-        mb.mat(Mat::Plain);
-        mb.cylinder({0, 0.28f, 0}, 0.022f, 0.022f, 0.14f, hex(0xb02a1a), 8);
-        mb.pop();
+        crowbarModel(mb);
     } else if (n == "Компас ГО") {
         mb.cylinder({0, 0.02f, 0}, 0.12f, 0.12f, 0.04f, hex(0x4a5a3a), 18);
         mb.cylinder({0, 0.045f, 0}, 0.1f, 0.1f, 0.02f, hex(0xeeeadb), 18);
@@ -183,13 +169,7 @@ bool item(MeshBuilder& mb, const std::string& n) {
         mb.cylinder({0, 0, 0}, 0.025f, 0.025f, 0.22f, hex(0x66ff66), 10);
         mb.pop();
     } else if (n == "Налобник") {
-        mb.push(); mb.translate(0, 0.02f, 0); mb.rotateX(PIh);
-        mb.torus({0, 0, 0}, 0.1f, 0.014f, hex(0x222222), 6, 18);
-        mb.pop();
-        mb.mat(Mat::Emissive);
-        mb.push(); mb.translate(0, 0.03f, 0.1f); mb.rotateX(PIh);
-        mb.cylinder({0, 0, 0}, 0.04f, 0.04f, 0.05f, hex(0xffe070), 12);
-        mb.pop();
+        headlampModel(mb);
     } else if (n == "Счётчик радиации") {
         mb.box({0, 0.02f, 0}, {0.12f, 0.04f, 0.2f}, hex(0x555555));
         mb.mat(Mat::Emissive);
@@ -223,7 +203,7 @@ bool item(MeshBuilder& mb, const std::string& n) {
         mb.mat(Mat::Emissive);
         mb.box({0, 0.017f, 0}, {0.07f, 0.002f, 0.14f}, hex(0x2a4a8a));
     } else {
-        return false;
+        return extraItem(mb, n);
     }
     return true;
 }

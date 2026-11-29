@@ -61,7 +61,8 @@ struct MaterialDesc {
     bool unlit = false;
     bool doubleSided = false;
     bool castsShadow = true;  // false for glass, decals, emissive cards, foliage cards if needed
-    bool wetable = false;     // horizontal surfaces darken + get glossy reflections in rain
+    bool wetable = false;
+    float macro = -1.0f;      // world-space anti-tiling variation strength; < 0 = auto (1 if an ORM map is present)     // horizontal surfaces darken + get glossy reflections in rain
     float uvScale = 1.0f;     // texture repeats per metre (used by mesh builders)
 };
 
@@ -76,7 +77,11 @@ inline MaterialDesc& material(Mat m) { return material((MatId)m); }
 void setMaterial(Mat m, const MaterialDesc& d);
 int materialCount();
 Texture2D whiteTexture();
-Texture2D flatNormalTexture();   // (128,128,255)
+Texture2D flatNormalTexture();
+// World-space macro variation texture (tex::macroTexture(): R/G/B noise at 3 scales, A patch id),
+// sampled by the lit shader to break tiling on large surfaces. Not owned by gfx.
+void setMacroTexture(Texture2D t);
+Texture2D macroTexture();   // (128,128,255)
 Texture2D defaultOrmTexture();   // (255,255,255): AO 1, roughness x1, metal x1 (scalars decide)
 
 }  // namespace gfx

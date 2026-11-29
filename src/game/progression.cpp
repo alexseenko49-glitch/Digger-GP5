@@ -407,6 +407,7 @@ void Game::openCollector() {
 // ------------------------------------------------------------------ world extras
 void Game::buildExtras() {
     buildVaultZone(*this);
+    placeDecals();
     // notice board in the stairwell, on the wall opposite the mailboxes
     world.addProp("sw", &noticeBoardMesh(), MatrixMultiply(MatrixRotateY(-PI / 2), MatrixTranslate(152.62f, 301.9f, -9.6f)));
     world.addInteract("sw", boxAt(152.5f, 301.9f, -9.6f, 0.3f, 1.1f, 1.7f), "Доска объявлений: заказы", [this]() { openBoard(); });

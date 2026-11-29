@@ -95,8 +95,10 @@ void Renderer::buildShaders() {
     lit_.locs[SHADER_LOC_MAP_ROUGHNESS] = loc(lit_, "texShadow");
     lit_.locs[SHADER_LOC_MAP_OCCLUSION] = loc(lit_, "texEnv");
     lit_.locs[SHADER_LOC_MAP_EMISSION] = loc(lit_, "texSpotShadow");
-    const char* names[6] = {"texture0", "texOrm", "texNormal", "texShadow", "texEnv", "texSpotShadow"};
-    for (int i = 0; i < 6; i++) setI(lit_, loc(lit_, names[i]), i);
+    lit_.locs[SHADER_LOC_MAP_HEIGHT] = loc(lit_, "texMacro");
+    const char* names[7] = {"texture0", "texOrm", "texNormal", "texShadow", "texEnv", "texSpotShadow", "texMacro"};
+    for (int i = 0; i < 7; i++) setI(lit_, loc(lit_, names[i]), i);
+    uMacro_ = loc(lit_, "uMacro");
     uMat_ = loc(lit_, "uMat");
     uPbr_ = loc(lit_, "uPbr");
     uFlags_ = loc(lit_, "uFlags");
@@ -498,6 +500,10 @@ void Renderer::bindMaterial(const MaterialDesc& md, Color tint) {
     rmat_.maps[MATERIAL_MAP_ROUGHNESS].texture = sh;
     rmat_.maps[MATERIAL_MAP_OCCLUSION].texture = Texture2D{envRT_.color ? envRT_.color : whiteTexture().id, 1, 1, 1, 0};
     rmat_.maps[MATERIAL_MAP_EMISSION].texture = ssh;
+    rmat_.maps[MATERIAL_MAP_HEIGHT].texture = macroTexture();
+    float mk = md.macro >= 0 ? md.macro : (md.orm.id ? 1.0f : 0.0f);
+    if (md.unlit || md.transparent || ldrOut_) mk = 0;
+    setV4(lit_, uMacro_, {mk, 0, 0, 0});
     float f0scale = std::clamp(md.specular / 0.08f, 0.25f, 2.5f);
     Vector4 mp = {md.emissive, md.nightEmissive, md.normal.id ? md.normalScale : 0.0f, md.orm.id ? md.aoStrength : 0.0f};
     setV4(lit_, uMat_, mp);

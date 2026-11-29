@@ -10,6 +10,9 @@ static Texture2D g_white{}, g_flatN{}, g_orm{};
 Texture2D whiteTexture() { return g_white; }
 Texture2D flatNormalTexture() { return g_flatN; }
 Texture2D defaultOrmTexture() { return g_orm; }
+static Texture2D g_macroTex{};
+void setMacroTexture(Texture2D t) { g_macroTex = t; }
+Texture2D macroTexture() { return g_macroTex.id ? g_macroTex : g_white; }
 
 float materialRoughness(const MaterialDesc& d) {
     if (d.roughness >= 0) return d.roughness < 0.03f ? 0.03f : (d.roughness > 1 ? 1 : d.roughness);

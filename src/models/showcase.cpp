@@ -94,6 +94,24 @@ bool showcase(MeshBuilder& mb, const std::string& what) {
         PersonStyle f; f.sitting = true; f.shirt = hex(0x8a8a4a); f.seed = 11;
         const PersonStyle* ps[6] = {&a, &b, &c, &d, &e, &f};
         for (int i = 0; i < 6; i++) at(-3.75f + i * 1.5f, 0, 0, [&] { appendPerson(mb, *ps[i], i == 1 || i == 4 ? 1.0f : 0.0f); });
+    } else if (what == "items" || what == "items2") {
+        ground(mb, 4, 3, Mat::Wood);
+        std::vector<std::string> names = what == "items"
+            ? std::vector<std::string>{"Гаечный ключ", "Фонарик", "Лом", "Молоток", "Налобник", "ГП-5", "Фильтр", "Аптечка"}
+            : std::vector<std::string>{"Батарейки", "Бинт", "Антирад", "Значок ГО", "Армейская фляга", "Фонарь «Жучок»", "Медаль «За отвагу»",
+                                       "Кассета с эфиром", "Полевой телефон", "Карта тоннелей", "Дозиметр ДП-5", "Золотой значок ГО"};
+        int n = (int)names.size(), cols = 4;
+        for (int i = 0; i < n; i++) {
+            mb.push(); mb.translate(-1.2f + (i % cols) * 0.8f, 0, -0.5f + (i / cols) * 0.7f);
+            item(mb, names[i]);
+            mb.pop();
+        }
+    } else if (what == "creatures") {
+        ground(mb, 6, 4, Mat::Concrete);
+        at(-1.2f, 0, 0, [&] { rat(mb, false); });
+        at(0, 0, 0, [&] { rat(mb, true); });
+        at(1.6f, 0, 0, [&] { radBarrel(mb); });
+        at(0, 0, -1.2f, [&] { mb.translate(0, 0.7f, 0); noticeBoard(mb); });
     } else {
         return false;
     }
