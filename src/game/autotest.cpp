@@ -3,6 +3,7 @@
 // remove the hatch grille, descend into a shelter, open/loot a crate, save + reload, climb out.
 // Prints "AUTOTEST step ... PASS/FAIL" lines and exits with the number of failures.
 #include "game/game.h"
+#include <algorithm>
 #include "game/items.h"
 #include "game/ui/panel.h"
 #include "game/ui/story_ui.h"

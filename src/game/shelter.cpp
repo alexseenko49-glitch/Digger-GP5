@@ -4,6 +4,7 @@
 // classroom, water tanks, dormitory, med bay, canteen, storage, radio room, workshop,
 // toilets, empty rooms), loot, hazards.
 #include "game/builders.h"
+#include <algorithm>
 #include "game/game.h"
 #include "game/items.h"
 #include "game/zone_builder.h"

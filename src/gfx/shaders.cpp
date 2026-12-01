@@ -2,6 +2,7 @@
 // renderer prepends per-quality #defines (QUALITY 0/1/2, HDR_LDR when float targets are missing).
 // Written in the GLSL 330 / GLSL ES 300 common subset.
 #include "gfx/shaders.h"
+#include <cstdlib>
 
 namespace gfx::shaders {
 

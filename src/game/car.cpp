@@ -1,5 +1,6 @@
 // Drivable car (port of the original g16 driving model; no sound). Third-person camera.
 #include "game/game.h"
+#include <algorithm>
 #include "game/zone_builder.h"
 #include "models/models.h"
 #include "raymath.h"

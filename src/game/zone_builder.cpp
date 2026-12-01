@@ -1,4 +1,5 @@
 #include "game/zone_builder.h"
+#include <functional>
 #include "models/models.h"
 
 namespace game {

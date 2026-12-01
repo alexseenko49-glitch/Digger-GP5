@@ -1,5 +1,6 @@
 // Backpack panel and item use (port of the original invp()).
 #include "game/game.h"
+#include <algorithm>
 #include "game/items.h"
 #include "game/ui/panel.h"
 #include "core/sfx.h"

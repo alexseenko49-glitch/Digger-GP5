@@ -1,5 +1,6 @@
 // Text signs, crate labels, machinery panels (rendered with the Cyrillic UI font).
 #include "tex/texgen.h"
+#include <cstdio>
 #include "tex/tex_common.h"
 #include "tex/pbr.h"
 #include "core/assets.h"

@@ -2,6 +2,8 @@
 // Body (pelvis/torso/neck/head) + thigh/shin + upper arm/forearm meshes with pivots, posed by
 // animatePerson() (walk cycle with knee/elbow bend, arm wave).
 #include "models/models.h"
+#include <functional>
+#include <algorithm>
 #include "models/detail.h"
 #include "raymath.h"
 #include <cmath>

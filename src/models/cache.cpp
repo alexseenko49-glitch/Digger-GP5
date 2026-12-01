@@ -1,4 +1,5 @@
 #include "models/models.h"
+#include <functional>
 #include <map>
 
 namespace models {

@@ -1,4 +1,5 @@
 #include "game/ui/story_ui.h"
+#include <functional>
 #include "game/ui/widgets.h"
 #include "core/assets.h"
 #include "core/input.h"

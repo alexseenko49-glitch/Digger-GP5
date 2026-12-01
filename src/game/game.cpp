@@ -1,5 +1,6 @@
 // game/game.cpp — lifecycle, main update loop, common actions.
 #include "game/game.h"
+#include <algorithm>
 #include "game/builders.h"
 #include "game/items.h"
 #include "game/ui/hud.h"

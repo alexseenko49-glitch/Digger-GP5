@@ -1,4 +1,5 @@
 #include "tex/pbr.h"
+#include <functional>
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>

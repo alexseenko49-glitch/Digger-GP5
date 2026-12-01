@@ -1,5 +1,6 @@
 // Workbench crafting from shelter materials (port of the original RCP recipes).
 #include "game/game.h"
+#include <algorithm>
 #include "game/items.h"
 #include "game/ui/panel.h"
 #include "core/sfx.h"

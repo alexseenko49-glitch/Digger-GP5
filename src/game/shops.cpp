@@ -1,6 +1,7 @@
 // Shops: buying (БТА counter, Четверочка shelves, hammer), БТА clerk (bags + repair),
 // LambARDd (sell gas masks), furniture catalog, fridge storage.
 #include "game/game.h"
+#include <algorithm>
 #include "game/items.h"
 #include "game/ui/panel.h"
 #include "core/sfx.h"

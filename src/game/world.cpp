@@ -1,4 +1,5 @@
 #include "game/world.h"
+#include <functional>
 #include "raymath.h"
 #include <algorithm>
 

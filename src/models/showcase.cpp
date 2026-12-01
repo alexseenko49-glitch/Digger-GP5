@@ -1,5 +1,6 @@
 // Model line-ups for close-up inspection (model viewer / screenshot scene). See models.h.
 #include "models/models.h"
+#include <functional>
 #include "models/detail.h"
 
 namespace models {

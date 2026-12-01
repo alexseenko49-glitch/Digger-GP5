@@ -1,5 +1,6 @@
 // Furniture placement with the hammer in the apartment (port of put/placeAt/hamm).
 #include "game/game.h"
+#include <algorithm>
 #include "game/items.h"
 #include "game/ui/panel.h"
 #include "game/zone_builder.h"

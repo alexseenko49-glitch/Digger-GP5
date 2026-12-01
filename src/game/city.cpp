@@ -1,6 +1,7 @@
 // The city (zone "out"): road, sidewalks, panel blocks, shops, yards, garages, parked cars.
 // Layout ported from the original g2/g4/g7 (coordinates in metres, same as the original).
 #include "game/builders.h"
+#include <cstdlib>
 #include "game/game.h"
 #include "game/zone_builder.h"
 #include "models/models.h"

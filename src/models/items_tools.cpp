@@ -3,6 +3,7 @@
 //   wrench: flat, length along Z; flashlight: axis Z, lens at -Z; crowbar/hammer: along X,
 //   working end at +X; base at y = 0, within ~0.5 m.
 #include "models/models.h"
+#include <algorithm>
 #include "models/detail.h"
 #include "tex/texgen.h"
 #include <cmath>

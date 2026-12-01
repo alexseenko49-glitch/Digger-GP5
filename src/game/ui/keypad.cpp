@@ -1,4 +1,6 @@
 #include "game/ui/keypad.h"
+#include <functional>
+#include <algorithm>
 #include "game/ui/widgets.h"
 #include "core/assets.h"
 #include "core/sfx.h"

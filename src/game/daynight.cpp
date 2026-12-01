@@ -1,5 +1,6 @@
 // Day/night cycle (480 s per day like the original) -> gfx::LightEnv per zone kind.
 #include "game/game.h"
+#include <algorithm>
 #include "raymath.h"
 #include <cmath>
 

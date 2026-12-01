@@ -1,6 +1,7 @@
 // Street furniture and vegetation: trees (birch / linden / poplar), bushes, grass tufts, benches,
 // lamps, bus stop, waste containers, playground, sport grounds, fences, hedges.
 #include "models/models.h"
+#include <algorithm>
 #include "models/detail.h"
 #include "tex/texgen.h"
 #include "raymath.h"

@@ -1,4 +1,5 @@
 #include "core/app.h"
+#include <cstdio>
 #include "core/assets.h"
 #include "core/audio.h"
 #include "core/i18n.h"

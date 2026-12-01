@@ -1,6 +1,7 @@
 // Interiors at y = 300: shops (БТА, LambARDd, Четверочка, Мебель), hospital, the player's
 // apartment and the stairwell (подъезд). Ported from the original g4/g5/g8.
 #include "game/builders.h"
+#include <algorithm>
 #include "game/game.h"
 #include "game/items.h"
 #include "game/zone_builder.h"
