@@ -10,21 +10,35 @@ jobs:
     name: Android APK (debug)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK, CMake, platform
+      - name: Install NDK, CMake, platform (preinstalled SDK)
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM=""
+          for c in "$SDK/cmdline-tools/latest/bin/sdkmanager" $(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -rV); do
+            if [ -x "$c" ]; then SDKM="$c"; break; fi
+          done
+          echo "sdkmanager: $SDKM"
+          test -n "$SDKM"
+          yes | "$SDKM" --sdk_root="$SDK" --licenses > /dev/null || true
+          for i in 1 2 3; do
+            if "$SDKM" --sdk_root="$SDK" --install "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"; then break; fi
+            echo "sdkmanager failed (attempt $i), retrying"; sleep 15
+          done
+          ls "$SDK/ndk" "$SDK/cmake"
+          test -d "$SDK/ndk/26.3.11579264"
+          echo "sdk.dir=$SDK" > android/local.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -46,13 +60,16 @@ jobs:
     name: Linux desktop build + autotest + screenshots
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev \
-            libx11-dev libasound2-dev xvfb mesa-utils
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=5 update && \
+            sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libxrandr-dev libxinerama-dev \
+              libxcursor-dev libxi-dev libgl1-mesa-dev libx11-dev libasound2-dev xvfb && break
+            echo "apt failed (attempt $i), retrying"; sleep 20
+          done
 
       - name: Configure & build
         run: |

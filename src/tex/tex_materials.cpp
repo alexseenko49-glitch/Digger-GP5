@@ -205,26 +205,26 @@ void genPaintedMetal(Surface& s, uint32_t seed) {
         cm += (nG(u, v, 64, seed + 9, 2) - 0.5f) * 0.06f;   // ragged chip edges
         cm -= (1.0f - smooth01(0.45f, 0.7f, region.at(u, v))) * 0.2f;   // chips cluster in worn regions
         float primer = smooth01(0.79f, 0.795f, cm);
-        float rust = smooth01(0.84f, 0.85f, cm + (fine - 0.5f) * 0.05f);
-        float rim = smooth01(0.01f, 0.0f, fabsf(cm - 0.76f));
-        C3 rustC = mix3(hexc(0x8a6a52), hexc(0xa07c5e), nG(u, v, 40, seed + 6, 2));   // light: multiplied by tints
-        col = mix3(col, hexc(0xc4b4a4), primer);       // primer / older paint layer (light, tint-friendly)
+        float rust = smooth01(0.87f, 0.88f, cm + (fine - 0.5f) * 0.05f);
+        float rim = smooth01(0.008f, 0.0f, fabsf(cm - 0.79f));   // thin paint edge around chips
+        C3 rustC = mix3(hexc(0xae9482), hexc(0xbea48c), nG(u, v, 40, seed + 6, 2));   // light: multiplied by tints
+        col = mix3(col, hexc(0xd2cabe), primer);       // primer / older paint layer (light, tint-friendly)
         col = mix3(col, rustC, rust);
-        col = mul3(col, 1 - rim * 0.12f);
-        hgt = lerpf(hgt, 0.5f, primer) - rust * 0.08f + rim * 0.08f;
+        col = mul3(col, 1 - rim * 0.06f);
+        hgt = lerpf(hgt, 0.6f, primer) - rust * 0.04f + rim * 0.03f;   // shallow: no dark cavity AO under tints
         rough = lerpf(rough, 0.7f, primer);
         rough = lerpf(rough, 0.88f, rust);
         // scratches to bare steel
         float sc = smooth01(0.95f, 0.995f, nR(u * 3.0f, v * 0.4f, 16, seed + 7, 2));
         float sc2 = smooth01(0.96f, 0.995f, nR(u * 0.5f + v * 0.5f, v * 2.0f - u, 20, seed + 8, 2));
         float scratch = std::max(sc, sc2) * (1 - rust);
-        col = mix3(col, hexc(0x9c9c98), scratch * 0.85f);
-        metal = lerpf(metal, 1.0f, scratch);
+        col = mix3(col, hexc(0xc8c8c4), scratch * 0.6f);
+        metal = lerpf(metal, 0.35f, scratch);
         rough = lerpf(rough, 0.35f, scratch);
-        hgt -= scratch * 0.05f;
+        hgt -= scratch * 0.02f;
         // grime (darker near the bottom of the tile)
         float g = smooth01(0.5f, 1.0f, grime.at(u, v));
-        col = mul3(col, 1 - g * 0.15f);
+        col = mul3(col, 1 - g * 0.1f);
         rough = lerpf(rough, 0.7f, g * 0.5f);
         s.setAlbedo(i, col.r, col.g, col.b);
         s.h[i] = hgt;
