@@ -29,6 +29,7 @@ Scalars:
 | `transparent`, `unlit`, `doubleSided` | as before | false |
 | `castsShadow` | rendered into the sun / flashlight shadow maps | true (false for Glass/Water/Emissive) |
 | `wetable` | darkens and becomes glossy (sky reflections) while it rains — set on roads, pavements, roofs, concrete | true for Asphalt/Sidewalk/Concrete/Tiles/Roof/Dirt/Grain |
+| `macro` | world-space anti-tiling strength (macro noise modulates albedo ±20 % and roughness); `< 0` = auto: 1 when an ORM map is present, else 0 (signs/labels) | -1 |
 | `uvScale` | repeats per metre (mesh builders) | 1 |
 
 Rules of thumb for texture authors: keep albedo free of baked lighting (AO goes into ORM.R);
@@ -76,6 +77,21 @@ The sun is clamped to ≤ 56° elevation for readable shadows.
 | FXAA | – | on | on |
 | particles | 600 rain / 200 dust | 1000 / 380 | 1600 / 600 |
 
+### Anti-tiling
+
+`gfx::setMacroTexture(tex::macroTexture())` (called in `game.cpp` after `tex::buildLibrary`). The lit
+shader samples it in world space (planar projection picked by the dominant normal axis; 1 tap on
+low, 2 scales on medium/high).
+
+### Fog volumes (gas, smoke)
+
+`renderer().drawFogVolume(FogVolume{center, size, color, density, glow, noiseScale})` between
+`beginScene` and `endScene` (nearest 4 used). Ray-marched in the half-res volumetric pass
+(6/10/16 steps) against scene depth: animated 3D value-noise density, denser near the bottom,
+soft box edges, lit by ambient + 4 nearest lamps + flashlight (weak back-scatter), absorbs the
+scene behind it (transmittance in the volumetric target's alpha). Used for shelter gas rooms
+(`game/render.cpp`).
+
 ### Lights
 
 `LightEnv::points` (`flicker` < 0 = auto in shelters, `halo` = in-scatter glow + sprite at
@@ -86,8 +102,10 @@ night), `flashlight` (spot 0, optional shadow), `spots` (≤ 2 extra, e.g. car h
 
 `DIGGER_GFX_QUALITY=0|1|2` (override), `DIGGER_GFX_TIMING=1` (prints ms/frame for scene+post,
 glFinish-synchronised, plus draw/shadow/culled counts), `DIGGER_GFX_LDR=1` (force the RGBA8
-fallback path), `DIGGER_GFX_RAIN=0..1` (force rain outdoors), `DIGGER_GFX_DEBUG=1|2|3|4`
-(shadow factor / normals / rough-metal-AO / env specular).
+fallback path), `DIGGER_GFX_RAIN=0..1` (force rain outdoors), `DIGGER_GFX_DEBUG=1..8`
+(shadow factor / normals / rough-metal-AO / env specular / albedo / metal / AO / raw ORM).
+Screenshot scenes added for gfx checks: `--scene gas_door` (gas room seen from the corridor),
+`--scene car --time night [--frames 2]` (headlights).
 
 ## Files
 

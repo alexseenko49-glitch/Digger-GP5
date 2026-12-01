@@ -205,25 +205,13 @@ void genPlaster(Surface& s, uint32_t seed) {
         float tide = smooth01(0.02f, 0.0f, fabsf(dm - 0.78f)) * 0.5f;
         col = mix3(col, mul3(hexc(0xd4c7a4), k), stain * 0.35f);
         col = mix3(col, hexc(0xa08a64), tide * 0.2f);
-        // mould spots inside the wettest areas
-        float mold = smooth01(0.86f, 0.95f, dm) * smooth01(0.5f, 0.7f, nG(u, v, 60, seed + 5, 3));
-        col = mix3(col, hexc(0x3a3d30), mold * 0.6f);
-        // peeling: top coat gone -> grey cement render; raised flaking rim
-        float pm = peel.at(u, v);
-        float hole = smooth01(0.90f, 0.905f, pm) * 0.8f;   // rare, small chipped spots only
-        float rim = smooth01(0.01f, 0.0f, fabsf(pm - 0.902f)) * 0.3f;
-        C3 render = mul3(hexc(0x9c968a), 0.9f + (fine - 0.5f) * 0.3f);
-        col = mix3(col, render, hole);
-        col = mul3(col, 1 - rim * 0.25f);
-        hgt = lerpf(hgt, 0.3f + (fine - 0.5f) * 0.2f, hole) + rim * 0.15f;
-        rough = lerpf(rough, 0.95f, hole);
+        // (no mould / chips / cracks: plaster is a 3 m tile on every interior wall and ceiling,
+        //  any small dark mark repeats visibly; ageing is left to decals)
         s.setAlbedo(i, col.r, col.g, col.b);
         s.h[i] = hgt;
         s.rough[i] = rough;
     });
-    std::vector<float> cr((size_t)n * n, 0.0f);
-    for (int c = 0; c < 3; c++) crackLine(cr, n, r, r.f() * n, r.f() * n, r.f() * 6.28f, (int)(n * r.range(0.08f, 0.2f)), 0.2f * n / 512.0f, 1.0f, 0.4f, 1);
-    applyCracks(s, cr, 0.1f, 0.12f, {0.7f, 0.68f, 0.65f});
+    (void)r;
 }
 
 // ---------------------------------------------------------------------------- panel facade

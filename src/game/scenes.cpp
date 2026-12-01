@@ -79,7 +79,11 @@ void Game::setupScene(const std::string& scene, const std::string& time) {
         tpNow("ap", 100, 2.5f, 0);
         story.intro = false;
         storyStart();
-    } else if (scene == "gas" || scene == "rats" || scene == "radiation") {
+    } else if (scene == "car") {   // gfx: headlights (use --time night)
+        tpNow("out", car.pos.x - 6, car.pos.z + 3, 0);
+        enterCar();
+        car.camYaw += PI * 0.8f;   // look back at the front of the car
+    } else if (scene == "gas" || scene == "gas_door" || scene == "rats" || scene == "radiation") {
         // most dangerous shelter: a gas room / rats in the beam / a leaking barrel
         Shelter& S = shelters[story.vault >= 0 ? story.vault : 0];
         give("Фонарик", true);
@@ -91,8 +95,14 @@ void Game::setupScene(const std::string& scene, const std::string& time) {
         prog.level = 3; prog.xp = 70;
         const Hazard* want = nullptr;
         for (auto& h : S.hazards)
-            if ((scene == "gas" && h.kind == HazardKind::Gas) || (scene == "radiation" && h.kind == HazardKind::Radiation)) { want = &h; break; }
-        if (scene == "gas" && want) {
+            if (((scene == "gas" || scene == "gas_door") && h.kind == HazardKind::Gas) || (scene == "radiation" && h.kind == HazardKind::Radiation)) { want = &h; break; }
+        if (scene == "gas_door" && want) {   // gfx: the gas volume seen from outside the room
+            float cx = (want->x0 + want->x1) / 2, cz = (want->z0 + want->z1) / 2;
+            float dz = std::fabs(want->z0 - S.z) < std::fabs(want->z1 - S.z) ? -1.0f : 1.0f;   // corridor side
+            float pz = dz < 0 ? want->z0 - 1.6f : want->z1 + 1.6f;
+            player.place(cx, -50, pz, 0);
+            player.lookAt({cx, -49.0f, cz});
+        } else if (scene == "gas" && want) {
             inv.add("ГП-7"); inv.add("Фильтр"); inv.add("Фильтр");
             toggleMask();
             sv.filter = 72;

@@ -583,7 +583,7 @@ vec3 lightAtP(vec3 p) {
         vec3 lv = p - uSpotPos.xyz;
         float d = length(lv);
         float cone = smoothstep(uSpotDir.w, uSpotCol.w, dot(lv / max(d, 1e-3), uSpotDir.xyz));
-        l += uSpotCol.rgb * spotAtten(d, uSpotPos.w) * cone * smoothstep(0.4, 2.5, d);
+        l += uSpotCol.rgb * spotAtten(d, uSpotPos.w) * cone * smoothstep(0.4, 2.5, d) * 0.35;   // weak back-scatter
     }
     return l;
 }

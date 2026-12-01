@@ -62,8 +62,8 @@ constexpr int kMaxPointLights = 8;
 struct FogVolume {
     Vector3 center{};
     Vector3 size{4, 3, 4};
-    Vector3 color{0.55f, 0.75f, 0.25f};   // scattering albedo (sRGB)
-    float density = 0.28f;               // extinction per metre at the dense bottom
+    Vector3 color{0.52f, 0.6f, 0.36f};    // scattering albedo (sRGB)
+    float density = 0.22f;               // extinction per metre at the dense bottom
     float glow = 0.02f;                  // faint self-illumination (keeps it readable in the dark)
     float noiseScale = 1.0f;
 };

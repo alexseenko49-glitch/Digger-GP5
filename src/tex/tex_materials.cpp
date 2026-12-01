@@ -204,13 +204,13 @@ void genPaintedMetal(Surface& s, uint32_t seed) {
         float cm = chipF.at(u, v);
         cm += (nG(u, v, 64, seed + 9, 2) - 0.5f) * 0.06f;   // ragged chip edges
         cm -= (1.0f - smooth01(0.45f, 0.7f, region.at(u, v))) * 0.2f;   // chips cluster in worn regions
-        float primer = smooth01(0.76f, 0.765f, cm);
-        float rust = smooth01(0.80f, 0.81f, cm + (fine - 0.5f) * 0.05f);
+        float primer = smooth01(0.79f, 0.795f, cm);
+        float rust = smooth01(0.84f, 0.85f, cm + (fine - 0.5f) * 0.05f);
         float rim = smooth01(0.01f, 0.0f, fabsf(cm - 0.76f));
-        C3 rustC = mix3(hexc(0x4e2c1a), hexc(0x7a4424), nG(u, v, 40, seed + 6, 2));
-        col = mix3(col, hexc(0x8a5040), primer);       // red-oxide primer
+        C3 rustC = mix3(hexc(0x8a6a52), hexc(0xa07c5e), nG(u, v, 40, seed + 6, 2));   // light: multiplied by tints
+        col = mix3(col, hexc(0xc4b4a4), primer);       // primer / older paint layer (light, tint-friendly)
         col = mix3(col, rustC, rust);
-        col = mul3(col, 1 - rim * 0.3f);
+        col = mul3(col, 1 - rim * 0.12f);
         hgt = lerpf(hgt, 0.5f, primer) - rust * 0.08f + rim * 0.08f;
         rough = lerpf(rough, 0.7f, primer);
         rough = lerpf(rough, 0.88f, rust);
@@ -231,8 +231,8 @@ void genPaintedMetal(Surface& s, uint32_t seed) {
         s.rough[i] = rough;
         s.metal[i] = metal;
     });
-    streaks(s, r, 10, 0.4f, 0.22f, hexc(0x5a2e16), 0.15f, 0.3f, 0.9f);
-    streaks(s, r, 8, 0.3f, 0.12f, hexc(0x2a2620), 0.1f);
+    streaks(s, r, 6, 0.4f, 0.12f, hexc(0x9a7a60), 0.1f, 0.3f, 0.9f);
+    streaks(s, r, 6, 0.3f, 0.08f, hexc(0x6a6660), 0.05f);
 }
 
 // ---------------------------------------------------------------------------- crate wood
